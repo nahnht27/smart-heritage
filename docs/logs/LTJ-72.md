@@ -3,7 +3,7 @@
 ## Thông tin chung
 
 - **Task:** LTJ-72 / S6-M3-03 — Final Android Demo Build & Mobile Release Preparation
-- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; [CI đạt](https://github.com/nahnht27/smart-heritage/actions/runs/46071640441) trên commit `6ebc866`. APK ký debug, chỉ dùng demo.
+- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt trên commit `d99306e` (code giống `03e9c77`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46156883920), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46156880046) (lần chạy lại sau lỗi Maven Central 429). APK ký debug, chỉ dùng demo.
 - **Nhánh:** `LTJ-70`, tách từ `origin/main` @ `30aceea`
 - **Phạm vi:** app identity/branding, Expo config, EAS demo profile, hướng dẫn build/cài APK, metadata release.
 - **Ràng buộc:** không commit native generated folders, APK/AAB, keystore; không claim APK/device PASS khi chưa build/cài thật.

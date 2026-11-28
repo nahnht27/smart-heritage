@@ -3,7 +3,7 @@
 ## Thông tin chung
 
 - **Task:** LTJ-71 / S6-M3-02 — Real-Device Multimedia Playback Acceptance
-- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; [CI đạt](https://github.com/nahnht27/smart-heritage/actions/runs/46071640441) trên commit `6ebc866`. Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
+- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt trên commit `d99306e` (code giống `03e9c77`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46156883920), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46156880046) (lần chạy lại sau lỗi Maven Central 429). Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
 - **Nhánh:** `LTJ-70`
 - **Phạm vi:** audio/video playback, loading/error/retry, lifecycle khi blur/background, chuyển artifact, unmount và single-playback trên Android device.
 - **Kết luận nhanh:** Ngày 28/11/2026 mọi tiêu chí chức năng **PASS trên điện thoại thật** theo người test. Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
