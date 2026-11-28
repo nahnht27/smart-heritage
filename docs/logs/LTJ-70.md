@@ -152,6 +152,10 @@ cooldown, quyền, cảnh báo Bluetooth và pause/resume đạt trên Xiaomi No
 Chưa kiểm chứng: beacon phần cứng và tắt dịch vụ Vị trí. Video bằng chứng:
 [demo.mp4](../evidence/demo.mp4).
 
+Lưu ý về [demo.mp4](../evidence/demo.mp4): video quay khi Wi-Fi đang bật, nên
+**không** là bằng chứng cho chế độ offline. Giờ trên video (4:47–4:48) khác khoảng
+log ghi (03:49–04:34): **chờ M3 xác nhận**.
+
 ## 8. Defect cần báo M2 nếu gặp
 
 Gửi kèm request/response, `resolve` query, interaction payload, app log và thời

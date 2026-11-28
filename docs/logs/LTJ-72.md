@@ -209,4 +209,8 @@ Trên thiết bị thật (Xiaomi Note 11T Pro, Android 13, 28/11/2026): ngườ
 **PASS**; quét beacon giả lập (app Beacon Simulator trên iPhone 13 Pro Max) **PASS** — xem
 [LTJ-70](LTJ-70.md) mục 2.2.
 
+**Lưu ý:** APK dùng để nghiệm thu trên thiết bị được build từ working tree trên
+`30aceea`, không phải từ HEAD cuối của nhánh. Các thay đổi sau đó, gồm bản sửa
+owner/401 của hàng đợi tương tác, chưa được chạy lại trên thiết bị.
+
 Hướng dẫn demo: [offline-demo.md](../features/offline-demo.md).

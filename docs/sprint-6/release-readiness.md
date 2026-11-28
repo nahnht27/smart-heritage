@@ -150,7 +150,7 @@ Không dùng `down -v` trong deploy thường vì sẽ xoá volume PostgreSQL.
 
 ## 7. Database, backup và rollback
 
-- Flyway chạy V1–V4 khi backend start; Hibernate chỉ `validate`.
+- Flyway chạy V1–V5 khi backend start; Hibernate chỉ `validate`.
 - `baseline-on-migrate=false`; database cũ phải được baseline tường minh theo
   [`schema-baseline.md`](../database/schema-baseline.md).
 - Backup trước mọi thay đổi schema: quy trình S6
@@ -220,6 +220,11 @@ Không phải blocker cho staging/demo, nhưng cần biết trước production 
 - Media demo lưu dạng `bytea` trong PostgreSQL (database và backup lớn hơn);
   endpoint tải file nạp cả file vào heap. Chỉ chấp nhận cho demo.
 - APK demo ký bằng debug key và cho phép HTTP cleartext; không dùng để phát hành.
+- App tra beacon trong gói đã tải trước: thay đổi beacon trên Admin Web chỉ có
+  hiệu lực trên app sau khi bấm **Cập nhật**.
+- Sự kiện gửi bù mang token đã lưu lúc ghi; nếu token đã hết hạn thì được ghi ẩn
+  danh (mất owner, không mất sự kiện). Mới kiểm bằng unit test, chưa chạy lại
+  trên thiết bị.
 - UI E2E trình duyệt/emulator thật vẫn PENDING.
 - Không có monitoring/alerting tập trung trong phạm vi M1.
 

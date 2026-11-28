@@ -122,6 +122,18 @@ Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
 - `GET /api/multimedia/{id}/file` trả `ByteArrayResource`, nạp cả file vào heap
   của backend: chấp nhận cho demo, không phù hợp production.
 - Media lưu dạng `bytea` trong PostgreSQL làm database và file backup lớn lên.
+- App tra beacon trong gói đã tải trước: thay đổi beacon trên Admin Web chỉ có
+  hiệu lực trên app sau khi bấm **Cập nhật**.
+- Sự kiện gửi bù mang token đã lưu lúc ghi; nếu token đã hết hạn thì được ghi ẩn
+  danh (mất owner, không mất sự kiện). Mới kiểm bằng unit test, chưa chạy lại
+  trên thiết bị.
+
+### Giới hạn của video bằng chứng
+
+- [demo.mp4](../evidence/demo.mp4) quay khi Wi-Fi đang bật, nên **không** là bằng
+  chứng cho chế độ offline.
+- Giờ trên video (4:47–4:48) nằm ngoài khoảng log ghi (03:49–04:34): **chờ M3
+  xác nhận**.
 
 ### Lưu ý khi test
 
