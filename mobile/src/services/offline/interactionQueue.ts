@@ -7,7 +7,13 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type QueuedEvent = Record<string, unknown> & { eventId: string };
+export type InteractionBody = Record<string, unknown> & { eventId: string };
+
+export interface QueuedEvent {
+  body: InteractionBody;
+  /** Token of the session that recorded the event; null when anonymous. */
+  authToken: string | null;
+}
 
 export interface DeliveryResult {
   ok: boolean;
@@ -31,10 +37,25 @@ async function read(): Promise<QueuedEvent[]> {
   try {
     const stored = await AsyncStorage.getItem(QUEUE_KEY);
     const parsed: unknown = stored ? JSON.parse(stored) : [];
-    return Array.isArray(parsed) ? (parsed as QueuedEvent[]) : [];
+    return Array.isArray(parsed) ? parsed.flatMap(toQueuedEvent) : [];
   } catch {
     return [];
   }
+}
+
+/**
+ * Entries saved by earlier builds hold only the request body. Their session is
+ * unknown, so they are replayed anonymously.
+ */
+function toQueuedEvent(stored: any): QueuedEvent[] {
+  if (typeof stored?.body?.eventId === 'string') {
+    const { body, authToken } = stored;
+    return [{ body, authToken: typeof authToken === 'string' ? authToken : null }];
+  }
+  if (typeof stored?.eventId === 'string') {
+    return [{ body: stored, authToken: null }];
+  }
+  return [];
 }
 
 async function write(events: QueuedEvent[]): Promise<void> {
@@ -53,7 +74,7 @@ export function isRetryableStatus(status: number): boolean {
 export function enqueueInteraction(event: QueuedEvent): Promise<void> {
   return exclusive(async () => {
     const events = await read();
-    if (events.some((queued) => queued.eventId === event.eventId)) {
+    if (events.some((queued) => queued.body.eventId === event.body.eventId)) {
       return;
     }
     await write([...events, event].slice(-MAX_QUEUED));
@@ -87,7 +108,9 @@ export function flushInteractionQueue(
       }
       await exclusive(async () => {
         const remaining = await read();
-        await write(remaining.filter((item) => item.eventId !== event.eventId));
+        await write(
+          remaining.filter((item) => item.body.eventId !== event.body.eventId),
+        );
       });
     }
     return sent;

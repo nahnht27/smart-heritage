@@ -5,9 +5,17 @@
  */
 import { apiClient } from '../api';
 import { authStorage } from '../authStorage';
-import { interactionApi, __resetVisitorIdForTest, type InteractionType } from '../interactionApi';
+import {
+  flushPendingInteractions,
+  interactionApi,
+  __resetVisitorIdForTest,
+  type InteractionType,
+} from '../interactionApi';
 import { visitorStorage } from '../visitorStorage';
-import { enqueueInteraction } from '../offline/interactionQueue';
+import {
+  countQueuedInteractions,
+  enqueueInteraction,
+} from '../offline/interactionQueue';
 
 jest.mock('../api', () => ({
   apiClient: {
@@ -28,12 +36,27 @@ jest.mock('../visitorStorage', () => ({
   },
 }));
 
-jest.mock('../offline/interactionQueue', () => ({
-  enqueueInteraction: jest.fn(),
-  flushInteractionQueue: jest.fn(async () => 0),
-  isRetryableStatus: (status: number) =>
-    status === 0 || status === 408 || status === 429 || status >= 500,
-}));
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const memory = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItem: jest.fn(async (key: string) => memory.get(key) ?? null),
+      setItem: jest.fn(async (key: string, value: string) => {
+        memory.set(key, value);
+      }),
+    },
+  };
+});
+
+// Real queue behaviour, with enqueue observable.
+jest.mock('../offline/interactionQueue', () => {
+  const actual = jest.requireActual('../offline/interactionQueue');
+  return {
+    ...actual,
+    enqueueInteraction: jest.fn(actual.enqueueInteraction),
+  };
+});
 
 const mockEnqueue = enqueueInteraction as jest.Mock;
 const mockPost = apiClient.post as jest.Mock;
@@ -58,14 +81,23 @@ describe('interactionApi', () => {
     mockGetVisitorId.mockResolvedValue(VISITOR_ID);
   });
 
+  // Leave no queued events or running flush for the next test.
+  afterEach(async () => {
+    mockPost.mockReset();
+    mockPost.mockResolvedValue({ data: {}, error: null, status: 201, ok: true });
+    await flushPendingInteractions();
+    await flushPendingInteractions();
+  });
+
   it('lưu lại sự kiện khi mất mạng để gửi sau, giữ nguyên eventId', async () => {
     mockPost.mockResolvedValue({ data: null, error: 'offline', status: 0, ok: false });
 
     await interactionApi.recordInteraction(baseEvent);
 
-    expect(mockEnqueue).toHaveBeenCalledWith(
-      expect.objectContaining({ eventId: baseEvent.eventId, visitorId: VISITOR_ID }),
-    );
+    expect(mockEnqueue).toHaveBeenCalledWith({
+      body: expect.objectContaining({ eventId: baseEvent.eventId, visitorId: VISITOR_ID }),
+      authToken: 'fake-token',
+    });
   });
 
   it('không lưu lại sự kiện bị máy chủ từ chối hẳn', async () => {
@@ -195,5 +227,87 @@ describe('interactionApi', () => {
       baseEvent.eventId,
       baseEvent.eventId,
     ]);
+  });
+
+  describe('gửi bù từ hàng đợi', () => {
+    const offline = { data: null, error: 'offline', status: 0, ok: false };
+    const created = { data: {}, error: null, status: 201, ok: true };
+    const unauthorized = { data: null, error: 'unauthorized', status: 401, ok: false };
+
+    /** Records one event while offline, then forgets the failed first send. */
+    async function recordOffline(token: string | null) {
+      mockGetToken.mockResolvedValue(token);
+      mockPost.mockResolvedValue(offline);
+      await interactionApi.recordInteraction(baseEvent);
+      mockPost.mockClear();
+    }
+
+    it('sự kiện ẩn danh vẫn gửi ẩn danh dù lúc gửi bù đã đăng nhập', async () => {
+      await recordOffline(null);
+      mockGetToken.mockResolvedValue('token-b');
+      mockPost.mockResolvedValue(created);
+
+      await flushPendingInteractions();
+
+      expect(mockPost).toHaveBeenCalledTimes(1);
+      expect(mockPost.mock.calls[0][2].token).toBeUndefined();
+    });
+
+    it('dùng token lúc ghi, không dùng token hiện tại', async () => {
+      await recordOffline('token-a');
+      mockGetToken.mockResolvedValue('token-b');
+      mockPost.mockResolvedValue(created);
+
+      await flushPendingInteractions();
+
+      expect(mockPost).toHaveBeenCalledTimes(1);
+      expect(mockPost.mock.calls[0][2].token).toBe('token-a');
+    });
+
+    it('token đã lưu bị 401 thì gửi lại ẩn danh một lần rồi xoá khỏi hàng đợi', async () => {
+      await recordOffline('token-a');
+      mockPost.mockResolvedValueOnce(unauthorized).mockResolvedValueOnce(created);
+
+      expect(await flushPendingInteractions()).toBe(1);
+
+      expect(mockPost).toHaveBeenCalledTimes(2);
+      expect(mockPost.mock.calls[0][2].token).toBe('token-a');
+      expect(mockPost.mock.calls[1][2]?.token).toBeUndefined();
+      expect(mockPost.mock.calls[1][1]).toEqual(mockPost.mock.calls[0][1]);
+      expect(await countQueuedInteractions()).toBe(0);
+    });
+
+    it('lần ẩn danh cũng bị 401 thì bỏ sự kiện, không lặp', async () => {
+      await recordOffline('token-a');
+      mockPost.mockResolvedValue(unauthorized);
+
+      expect(await flushPendingInteractions()).toBe(0);
+
+      expect(mockPost).toHaveBeenCalledTimes(2);
+      expect(await countQueuedInteractions()).toBe(0);
+    });
+
+    it('lần ẩn danh gặp lỗi tạm thời thì giữ sự kiện', async () => {
+      await recordOffline('token-a');
+      mockPost.mockResolvedValueOnce(unauthorized).mockResolvedValueOnce(offline);
+
+      await flushPendingInteractions();
+
+      expect(await countQueuedInteractions()).toBe(1);
+    });
+
+    it('không đưa token vào body gửi đi', async () => {
+      mockGetToken.mockResolvedValue('token-a');
+      mockPost.mockResolvedValueOnce(offline).mockResolvedValueOnce(created);
+
+      await interactionApi.recordInteraction(baseEvent);
+      await flushPendingInteractions();
+
+      expect(mockPost).toHaveBeenCalledTimes(2);
+      for (const [, body] of mockPost.mock.calls) {
+        expect(body).not.toHaveProperty('authToken');
+        expect(JSON.stringify(body)).not.toContain('token-a');
+      }
+    });
   });
 });

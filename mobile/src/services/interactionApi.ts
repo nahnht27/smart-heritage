@@ -93,7 +93,7 @@ export const interactionApi = {
       if (result.ok) {
         void flushPendingInteractions();
       } else if (isRetryableStatus(result.status)) {
-        await enqueueInteraction(body);
+        await enqueueInteraction({ body, authToken: token });
       }
 
       return {
@@ -111,13 +111,19 @@ export const interactionApi = {
   },
 };
 
-/** Delivers events recorded while the server was unreachable. */
+/**
+ * Delivers events recorded while the server was unreachable, each with the
+ * session captured when it was recorded, never the current one. If that token
+ * is rejected, the event is sent once more anonymously.
+ */
 export function flushPendingInteractions(): Promise<number> {
-  return flushInteractionQueue(async (body) => {
-    const token = await authStorage.getToken();
-    const result = await apiClient.post(ENDPOINT, body, {
-      token: token ?? undefined,
+  return flushInteractionQueue(async ({ body, authToken }) => {
+    let result = await apiClient.post(ENDPOINT, body, {
+      token: authToken ?? undefined,
     });
+    if (authToken && result.status === 401) {
+      result = await apiClient.post(ENDPOINT, body);
+    }
     return { ok: result.ok, status: result.status };
   });
 }
