@@ -24,13 +24,14 @@ Checklist thao tác đầy đủ:
 
 ## 2. Evidence tự động đã có
 
-Từ LTJ-58:
+Chạy lại ngày 28/11/2026 trên commit `03e9c77` (worktree sạch). Dòng Docker API
+smoke và thiết bị giữ nguyên từ LTJ-58, không chạy lại:
 
 | Evidence | Kết quả |
 |---|---|
-| Backend unit tests | **PASS** — 154 tests |
+| Backend unit tests | **PASS** — 166 tests |
 | `BeaconResolutionIntegrityIT` trên PostgreSQL 16 | **PASS** — 17 tests |
-| Mobile Jest | **PASS** — 12 suites, 108 tests |
+| Mobile Jest | **PASS** — 15 suites, 139 tests |
 | Docker live API resolve/interaction | **PASS** — 200/404, `BEACON_TRIGGER` persisted |
 | Android native build/device | **NOT VERIFIED** |
 

@@ -217,6 +217,9 @@ Không phải blocker cho staging/demo, nhưng cần biết trước production 
   Docker builder và verify package/permissions/checksum, chưa ký store.
 - BLE (beacon giả lập bằng điện thoại) và media playback đã chạy trên Android thật,
   xem LTJ-70/71; beacon phần cứng và app trên iOS chưa xác minh.
+- Media demo lưu dạng `bytea` trong PostgreSQL (database và backup lớn hơn);
+  endpoint tải file nạp cả file vào heap. Chỉ chấp nhận cho demo.
+- APK demo ký bằng debug key và cho phép HTTP cleartext; không dùng để phát hành.
 - UI E2E trình duyệt/emulator thật vẫn PENDING.
 - Không có monitoring/alerting tập trung trong phạm vi M1.
 

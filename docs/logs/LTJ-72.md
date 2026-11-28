@@ -99,19 +99,22 @@ package, permissions, cleartext và URL API nhúng.
 
 ### 3.3 Automated checks
 
+Chạy ngày 28/11/2026 trên commit `03e9c77` (worktree sạch, Node 24.15.0, npm
+11.12.1). `npm ci` không cờ bị lỗi; cài bằng `npm ci --legacy-peer-deps`.
+
 | Check | Kết quả |
 |---|---|
-| `npx jest --ci --runInBand` | **PASS** — 12 suites, 108 tests |
+| `npx jest --ci` | **PASS** — 15 suites, 139 tests |
 | `npm run lint` | **PASS** |
-| `npx tsc --noEmit` | **PASS** khi tạm move `playwright.config.ts` + `tests/` untracked ra ngoài; full repo vẫn fail vì các file Playwright untracked thiếu `@playwright/test` |
-| `npx expo-doctor` | **20/21 PASS**; còn 9 package version mismatch có sẵn (Expo/Jest/async-storage), không phải lỗi cấu hình APK |
+| `npx tsc --noEmit` | **PASS** trên worktree sạch |
+| `npm audit` | 35 lỗ hổng (29 moderate, 6 high); không chạy `npm audit fix` |
+| `npx expo-doctor` (không chạy lại) | **20/21 PASS**; còn 9 package version mismatch có sẵn (Expo/Jest/async-storage), không phải lỗi cấu hình APK |
 
 Lần chạy đầu sau khi sync `origin/main` fail vì `node_modules` cũ thiếu
 `test-renderer` (dependency mới của hook tests). Đã chạy `npm ci --legacy-peer-deps`
 rồi test lại. `npx expo-doctor` cũng phát hiện thiếu direct peer `expo-asset` cho
 `expo-audio`; đã thêm `expo-asset@57.0.21` bằng `npm install --legacy-peer-deps`
-(không dùng `expo install` vì xung đột peer Babel có sẵn). Các file Playwright
-untracked đã được khôi phục nguyên trạng sau typecheck.
+(không dùng `expo install` vì xung đột peer Babel có sẵn).
 
 ## 4. Acceptance criteria
 
@@ -193,8 +196,8 @@ Thay đổi: tải gói nội dung xem offline, xếp hàng tương tác khi m�
 chỉ máy chủ, hiện nguồn ảnh, xin thêm `ACCESS_COARSE_LOCATION` (Android 12+ bỏ
 qua yêu cầu chỉ xin vị trí chính xác).
 
-Kiểm tra tự động: Jest 129 test, TypeScript, lint **PASS**; backend 161 unit test
-và 75 test PostgreSQL **PASS**.
+Kiểm tra tự động (chạy lại trên `03e9c77`): Jest 139 test, TypeScript, lint
+**PASS**; backend 166 unit test và 75 test PostgreSQL 16 **PASS**.
 
 Chạy thử trên **Android 14 emulator x86_64** (không phải thiết bị thật, bản build
 trước khi sửa phần hiển thị nguồn ảnh): tải gói 12 hiện vật **PASS**; chế độ máy

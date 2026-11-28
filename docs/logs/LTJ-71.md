@@ -13,11 +13,12 @@
 
 ## 1. Evidence tự động đã có
 
-Từ LTJ-59:
+Jest, lint và TypeScript chạy lại ngày 28/11/2026 trên commit `03e9c77`; các dòng
+còn lại giữ nguyên từ LTJ-59:
 
 | Evidence | Kết quả |
 |---|---|
-| Jest | **PASS** — 12 suites, 108 tests |
+| Jest | **PASS** — 15 suites, 139 tests |
 | `npm run lint` | **PASS** |
 | Source TypeScript | **PASS** |
 | Backend media API smoke | **PASS** |
@@ -32,7 +33,7 @@ native thật.
 
 | Hạng mục | Kết quả |
 |---|---|
-| Mobile Jest | **PASS** — 12 suites, 108 tests |
+| Mobile Jest | **PASS** — 12 suites, 108 tests (số tại ngày 20/11; hiện tại 139, xem mục 1) |
 | `npm run lint` | **PASS** |
 | Source TypeScript | **PASS** |
 | Backend media API | **PASS** — artifact `1` trả image/audio/video |
@@ -115,6 +116,14 @@ dừng khi ra nền và khi rời màn hình, đổi hiện vật, thử lại k
 Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
 
 ## 6. Giới hạn / lưu ý
+
+### Known limitations
+
+- `GET /api/multimedia/{id}/file` trả `ByteArrayResource`, nạp cả file vào heap
+  của backend: chấp nhận cho demo, không phù hợp production.
+- Media lưu dạng `bytea` trong PostgreSQL làm database và file backup lớn lên.
+
+### Lưu ý khi test
 
 - Expo Go không đủ để kết luận native media lifecycle; cần native build/APK.
 - Codec/format phụ thuộc thiết bị; ghi rõ model/OS khi test.

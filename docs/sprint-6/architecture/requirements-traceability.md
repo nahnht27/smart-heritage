@@ -1,6 +1,8 @@
 # Smart Heritage — Requirements Traceability
 
-Status: **honest as-built traceability** at `main` (`6e11c0b`).
+Status: **honest as-built traceability** at `main` (`6e11c0b`). Rows FR-V04–V06,
+FR-S04, NFR-R02 and NFR-R03 and item 7 of section 7 reflect branch `LTJ-70`
+(code at `03e9c77`).
 Sources: `docs/requirements/01_project_scope.md`,
 `02_functional_requirements.md`, `03_non_functional_requirements.md`, and the
 code paths listed as evidence.
@@ -26,9 +28,9 @@ remains pending (see [release-readiness.md](../release-readiness.md)).
 | FR-V01 | Visitor can register and log in in the mobile app | **IMPLEMENTED** | `mobile/src/app/index.tsx`, `mobile/src/services/authApi.ts`; backend `AuthController`, `AuthService`; `AuthControllerTest` |
 | FR-V02 | Visitor can update profile and select preferred language | **PARTIAL** | `PUT /api/users/me` accepts `preferredLanguageId`; there is no language catalogue, no FK, and no finished mobile language-selection UI |
 | FR-V03 | Visitor can view an interactive heritage-site map | **PLACEHOLDER** | `mobile/src/app/map.tsx` renders "Interactive Map goes here"; no map SDK or coordinates UI |
-| FR-V04 | System automatically detects nearby artifacts using iBeacon | **PENDING VERIFICATION** | Code path is real: `use-beacon-discovery.ts`, `beaconService.ts`, `trigger.ts`, `beaconApi.ts`; physical BLE hardware/device verification is pending |
-| FR-V05 | Deliver artifact information when a beacon is detected | **PENDING VERIFICATION** | `useBeaconDiscovery` resolves via `GET /api/beacons/resolve`, shows an 8 s banner, and records an interaction; verified in unit tests, not on physical beacons |
-| FR-V06 | Provide descriptions, images, videos and audio guides | **PARTIAL** | Backend stores `multimedia` rows; mobile renders image/audio/video via `MultimediaPlayer`; real-device playback and media URL availability are not verified |
+| FR-V04 | System automatically detects nearby artifacts using iBeacon | **PENDING VERIFICATION** | Code path: `use-beacon-discovery.ts`, `beaconService.ts`, `trigger.ts`, `beaconApi.ts`. Foreground scanning verified on physical Android device (Xiaomi Note 11T Pro, Android 13) with a **simulated** iBeacon; physical beacon hardware NOT VERIFIED ([LTJ-70](../../logs/LTJ-70.md); APK built from a working tree before `main` was merged into the branch). iOS not verified |
+| FR-V05 | Deliver artifact information when a beacon is detected | **PENDING VERIFICATION** | `beaconApi.resolve` looks in the downloaded content pack first, then `GET /api/beacons/resolve`; `useBeaconDiscovery` shows an 8 s banner and records an interaction. Detection to artifact verified on physical Android device (Xiaomi Note 11T Pro, Android 13) with a **simulated** iBeacon; physical beacon hardware NOT VERIFIED ([LTJ-70](../../logs/LTJ-70.md)). With a downloaded pack, beacon changes on the server apply only after a manual pack update |
+| FR-V06 | Provide descriptions, images, videos and audio guides | **PARTIAL** | Backend stores `multimedia` rows and, since Flyway V5, optional file bytes (`multimedia_file`); mobile renders image/audio/video via `MultimediaPlayer`. Audio/video playback and lifecycle checks passed on a physical Android device (Xiaomi Note 11T Pro, Android 13), tester-confirmed; [demo.mp4](../../evidence/demo.mp4) shows only part of them ([LTJ-71](../../logs/LTJ-71.md)). Gaps: no Admin Web upload, iOS not verified |
 | FR-V07 | Continue viewing artifact information after leaving beacon coverage | **IMPLEMENTED** | Content is loaded by artifact ID and is independent of the beacon lifecycle; beacon banner dismissal/exit does not clear the artifact screen |
 | FR-V08 | Visitor can save favorite artifacts | **PLACEHOLDER** | `mobile/src/app/favorite.tsx` uses `MOCK_FAVORITES`; no backend table or endpoint |
 | FR-V09 | Visitor can review visit history | **PLACEHOLDER** | `favorite.tsx` uses `MOCK_VISIT_HISTORY`; interaction history is stored server-side but there is no visitor-facing history endpoint/UI |
@@ -55,7 +57,7 @@ remains pending (see [release-readiness.md](../release-readiness.md)).
 | FR-S01 | Continuously process nearby iBeacon/BLE signals | **PENDING VERIFICATION** | Foreground ranging is implemented in `beaconService.ts` and `useBeaconDiscovery`; app focuses/pauses scan with screen/AppState; background scanning is configured but not hardware-verified |
 | FR-S02 | Prevent duplicate notifications within the same coverage | **IMPLEMENTED** | `BeaconTriggerController` entry/exit/stale delays + 60 s cooldown; unit tests in `mobile/src/services/__tests__/beaconTrigger.test.ts` |
 | FR-S03 | Trigger relevant content on a different beacon | **IMPLEMENTED** | Per-identity state map and key include UUID/major/minor; each accepted trigger resolves and may show a new banner |
-| FR-S04 | Synchronize interactions, beacons and content | **PARTIAL** | Clients call real REST APIs; there is no offline queue, automatic retry or conflict-resolution protocol. The backend is idempotent by `eventId` (a resend of the same event returns the existing row), but the mobile call sites send each event once |
+| FR-S04 | Synchronize interactions, beacons and content | **PARTIAL** | Content and beacons: the app can download a pack (`GET /api/offline/manifest` + `/api/multimedia/{id}/file`) and prefers it until the visitor updates it manually. Interactions: sends failing with status 0/408/429/5xx are queued in AsyncStorage (`offline/interactionQueue.ts`, max 500, oldest discarded) and resent automatically with the same `eventId` (backend idempotent) on app start, on return to foreground or after a later successful send; events the server rejects with any other status are dropped. Resend uses the sign-in token current at that time. Remains PARTIAL: no conflict-resolution protocol, no automatic content refresh, no network-change or background trigger, resend not recorded on a physical device |
 | FR-S05 | Record interactions and preferences for analytics | **PARTIAL** | Interactions and derived duration are recorded; `preferredLanguageId` is stored but not used for content; favorites/history are not persisted |
 | FR-S06 | Deliver multilingual content per visitor preference | **NOT IMPLEMENTED** | Only `language_code` is recorded on interactions; no translated content store, selection logic or catalogue |
 | FR-S07 | Securely store operational data and user information | **PARTIAL** | BCrypt passwords, JWT, RBAC, validation, parameterized JPA queries, non-root backend container; pending items: login rate limiting, token revocation, TLS/HSTS outside external proxy, production deployment |
@@ -82,8 +84,8 @@ evidence in this repository.
 | NFR-AV01 | 99% availability | **NOT MEASURED** | No production deployment or monitoring/SLO evidence |
 | NFR-AV02 | Manual artifact access when beacon fails | **IMPLEMENTED** | Artifact list/detail are independent public reads; beacon failure only affects the banner/interaction |
 | NFR-R01 | Avoid duplicate notifications in coverage | **IMPLEMENTED** | Same debounce/cooldown as FR-S02 |
-| NFR-R02 | Reliable synchronization of content/interactions | **PARTIAL** | REST persistence and unique `eventId`; no offline queue/backfill |
-| NFR-R03 | Graceful recovery from temporary network interruption | **PARTIAL** | Mobile shows retry UI and interaction failure does not block content; screens reload on retry; no automatic background resync |
+| NFR-R02 | Reliable synchronization of content/interactions | **PARTIAL** | REST persistence and unique `eventId`; bounded client queue with automatic resend (see FR-S04); content pack updated manually; delivery is not guaranteed (500-event cap, permanent rejections dropped, best-effort storage) |
+| NFR-R03 | Graceful recovery from temporary network interruption | **PARTIAL** | Retry UI; interaction failure does not block content; downloaded pack stays usable offline; queued interactions resync on app start, foreground or the next successful send (not on network change). Unit tests in `interactionQueue.test.ts`. LTJ-72 records resend of `VIEW`/`AUDIO_PLAY` after airplane mode on an Android 14 **emulator** (earlier build). A backend stop/restart scenario is **not recorded as run**, and the result column in [offline-demo.md](../../features/offline-demo.md) section 6 is empty |
 | NFR-M01 | Clear modular separation | **IMPLEMENTED** | Client/backend/database separation and backend layering; documented in `java-backend-architecture.md` |
 | NFR-M02 | OpenAPI/Swagger documentation | **NOT IMPLEMENTED** | No springdoc/OpenAPI dependency, generated spec or Swagger UI |
 | NFR-M03 | Extension points for AI/AR/smart city | **PARTIAL** | Modular services and REST boundary help; no plugin/event architecture or explicit extension API |
@@ -115,8 +117,8 @@ be described as complete:
    FR-A06, FR-S06).
 5. PDF/Excel report generation (FR-A09).
 6. OpenAPI/Swagger publication (NFR-M02).
-7. Physical BLE, real-device multimedia, iOS hardware and production
-   deployment verification.
+7. Physical beacon hardware, iOS hardware and production deployment
+   verification (Android device checks used a simulated iBeacon, see LTJ-70/71).
 
 ## 8. Related documents
 
