@@ -63,11 +63,9 @@ class PublicContentAccessTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").isString())
-                .andExpect(jsonPath("$.data").value(
-                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").isString())
                 .andExpect(jsonPath("$.path").value("/api/heritage-sites"))
-                .andExpect(jsonPath("$.errors").value(
-                        org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 }

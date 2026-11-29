@@ -422,13 +422,11 @@ void postInteraction_shouldRejectBeaconWithoutArtifactAssignment() throws Except
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").isString())
-                .andExpect(jsonPath("$.data").value(
-                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").isString())
                 .andExpect(jsonPath("$.path").value(
                         "/api/analytics/interactions/summary"))
-                .andExpect(jsonPath("$.errors").value(
-                        org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.errors").doesNotExist());
 
         mockMvc.perform(get("/api/analytics/interactions/summary"))
                 .andExpect(status().isUnauthorized())

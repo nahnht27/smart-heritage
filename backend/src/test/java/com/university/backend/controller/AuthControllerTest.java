@@ -83,8 +83,7 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").isString())
-                .andExpect(jsonPath("$.data").value(
-                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").isString())
                 .andExpect(jsonPath("$.path").value("/api/auth/register"))
                 .andExpect(jsonPath("$.errors").isArray());
@@ -108,12 +107,10 @@ class AuthControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").isString())
-                .andExpect(jsonPath("$.data").value(
-                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").isString())
                 .andExpect(jsonPath("$.path").value("/api/auth/register"))
-                .andExpect(jsonPath("$.errors").value(
-                        org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     @Test @DisplayName("Duplicate email 409")
@@ -160,12 +157,10 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").isString())
-                .andExpect(jsonPath("$.data").value(
-                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").isString())
                 .andExpect(jsonPath("$.path").value("/api/users/me"))
-                .andExpect(jsonPath("$.errors").value(
-                        org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     //LTJ-68: Additional tests for JWT handling
@@ -311,8 +306,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.message").isString())
                 .andExpect(jsonPath("$.data").isMap())
                 .andExpect(jsonPath("$.timestamp").isString())
-                .andExpect(jsonPath("$.path").value("/api/auth/register"))
-                .andExpect(jsonPath("$.errors").value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.path").doesNotExist())
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     private String registerAndLogin(String u, String e, String p) throws Exception {
