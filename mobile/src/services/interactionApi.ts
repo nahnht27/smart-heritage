@@ -18,6 +18,11 @@
 import { apiClient } from './api';
 import { authStorage } from './authStorage';
 import { visitorStorage } from './visitorStorage';
+import {
+  enqueueInteraction,
+  flushInteractionQueue,
+  isRetryableStatus,
+} from './offline/interactionQueue';
 
 export type InteractionType = 'VIEW' | 'AUDIO_PLAY' | 'SCAN' | 'BEACON_TRIGGER';
 
@@ -85,6 +90,12 @@ export const interactionApi = {
         token: token ?? undefined,
       });
 
+      if (result.ok) {
+        void flushPendingInteractions();
+      } else if (isRetryableStatus(result.status)) {
+        await enqueueInteraction({ body, authToken: token });
+      }
+
       return {
         ok: result.ok,
         error: result.error ?? null,
@@ -99,6 +110,23 @@ export const interactionApi = {
     }
   },
 };
+
+/**
+ * Delivers events recorded while the server was unreachable, each with the
+ * session captured when it was recorded, never the current one. If that token
+ * is rejected, the event is sent once more anonymously.
+ */
+export function flushPendingInteractions(): Promise<number> {
+  return flushInteractionQueue(async ({ body, authToken }) => {
+    let result = await apiClient.post(ENDPOINT, body, {
+      token: authToken ?? undefined,
+    });
+    if (authToken && result.status === 401) {
+      result = await apiClient.post(ENDPOINT, body);
+    }
+    return { ok: result.ok, status: result.status };
+  });
+}
 
 function isValidUuid(uuid: string): boolean {
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
