@@ -19,26 +19,23 @@ Phạm vi kiểm thử bao gồm:
 
 Các nhóm kiểm thử đã thực thi đều hoàn thành thành công.
 
-| Nhóm kiểm thử | Số lượng test | Môi trường | Kết quả |
-|---|---:|---|---|
-| BeaconResolutionIntegrityIT | 17 | PostgreSQL | PASS |
-| ArtifactQueryOptimizationIT | 5 | PostgreSQL | PASS |
-| VisitorInteractionPostgresIT | 23 | PostgreSQL | PASS |
-| 8 lớp kiểm thử Controller/Service | 158 | H2 / Mockito | PASS |
-| **Tổng cộng** | **204** | | **PASS** |
-ContentRelationshipPostgresIT | 1 | PostgreSQL | PASS
+Kết quả cuối được chạy trên commit `87c536eb7e3b0ec1b4fe63dbe1db0dfe7ff030ae` (branch đã sync `main` `1bd2cd5b5f2f708f90846e4ca98b21e41c4da0f4`, contract `ApiResponse` dùng `NON_NULL`). Test ban đầu được viết và chạy trên base `45ed6dadf52416de1baf3cf15527978cc5454e85` (contract `ALWAYS`); không phải đổi assertion nào khi chạy lại.
 
-Kết quả tổng hợp:
+| Nhóm / lớp kiểm thử | Môi trường | Số test | Failure | Error | Skipped | Kết quả |
+|---|---|---:|---:|---:|---:|---|
+| Toàn bộ unit/controller/service Backend (16 lớp) | H2 / Mockito; local và CI | 204 | 0 | 0 | 0 | PASS |
+| ContentRelationshipPostgresIT | PostgreSQL; chỉ CI | 1 | 0 | 0 | 0 | PASS |
+| BeaconResolutionIntegrityIT | PostgreSQL; chỉ CI | 17 | 0 | 0 | 0 | PASS |
+| ArtifactQueryOptimizationIT | PostgreSQL; chỉ CI | 5 | 0 | 0 | 0 | PASS |
+| VisitorInteractionPostgresIT | PostgreSQL; chỉ CI | 23 | 0 | 0 | 0 | PASS |
+| DatabaseMigrationIT | PostgreSQL; chỉ CI | 12 | 0 | 0 | 0 | PASS |
+| SchemaDetectorIT | PostgreSQL; chỉ CI | 16 | 0 | 0 | 0 | PASS |
+| **Tổng PostgreSQL integration (6 lớp)** | PostgreSQL; chỉ CI | **74** | **0** | **0** | **0** | **PASS** |
 
-- Tổng số test: 204.
-- Số test thành công: 204.
-- Số test thất bại: 0.
-- Số test phát sinh lỗi: 0.
-- Số test bị bỏ qua: 0.
+Môi trường:
 
-Lần regression 8 lớp Controller/Service gần nhất hoàn thành lúc `2026-11-27T15:26:17Z`, với `BUILD SUCCESS`.
-
-Hai test cập nhật quan hệ mới được xác nhận PASS trong lần chạy riêng lúc `2026-11-27T15:22:52Z`, sau đó được bao gồm trong lần regression 158 test.
+- Local (2026-11-29): `./mvnw -B test`, Temurin 17.0.20.1, Maven 3.9.6. PostgreSQL integration không chạy local.
+- CI: [run 46273567362](https://github.com/nahnht27/smart-heritage/actions/runs/46273567362) (`pull_request`, attempt 1, 12/12 job success), Temurin 17.0.21, `postgres:16-alpine`, `./mvnw -B -Ppostgres-integration verify`.
 
 ## 3. Kết quả kiểm thử theo chức năng
 
@@ -151,7 +148,7 @@ Các giới hạn trên cần được giữ rõ trong báo cáo nghiệm thu, k
 
 ## 6. Kết luận nghiệm thu
 
-Các nhóm kiểm thử đã thực thi trong phạm vi S6-M2-03 đều hoàn thành thành công, với tổng cộng **203 test PASS**, không có Failure hoặc Error.
+Các nhóm kiểm thử đã thực thi trong phạm vi S6-M2-03 đều hoàn thành thành công, không có Failure hoặc Error. Số liệu cuối xem bảng tại mục 2.
 
 Kết quả kiểm thử cung cấp bằng chứng về tính đúng đắn của các chức năng Content, Beacon, Visitor Interaction, Analytics, các ràng buộc dữ liệu và tối ưu truy vấn trong phạm vi đã kiểm tra.
 
