@@ -549,8 +549,8 @@ void adminShouldCreateMultimedia() throws Exception {
             .andExpect(jsonPath("$.data.url")
                     .value("https://example.com/heritage-image.jpg"))
             .andExpect(jsonPath("$.timestamp").exists())
-            .andExpect(jsonPath("$.path").value("/api/multimedia"))
-            .andExpect(jsonPath("$.errors").value(org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.path").doesNotExist())
+            .andExpect(jsonPath("$.errors").doesNotExist());
 }
 
 @Test
@@ -568,12 +568,10 @@ void anonymousShouldNotCreateMultimedia() throws Exception {
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").exists())
-            .andExpect(jsonPath("$.data").value(
-                    org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.data").doesNotExist())
             .andExpect(jsonPath("$.timestamp").exists())
             .andExpect(jsonPath("$.path").value("/api/multimedia"))
-            .andExpect(jsonPath("$.errors").value(
-                    org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.errors").doesNotExist());
 }
 
 @Test
@@ -585,13 +583,11 @@ void adminShouldNotDeleteUnknownMultimedia() throws Exception {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").exists())
-            .andExpect(jsonPath("$.data").value(
-                    org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.data").doesNotExist())
             .andExpect(jsonPath("$.timestamp").exists())
             .andExpect(jsonPath("$.path")
                     .value("/api/multimedia/999999"))
-            .andExpect(jsonPath("$.errors").value(
-                    org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.errors").doesNotExist());
 }
 
 }

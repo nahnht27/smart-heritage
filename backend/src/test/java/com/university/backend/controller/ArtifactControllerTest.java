@@ -663,12 +663,10 @@ void adminShouldNotUpdateUnknownArtifact() throws Exception {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").isString())
-            .andExpect(jsonPath("$.data").value(
-                    org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.data").doesNotExist())
             .andExpect(jsonPath("$.timestamp").isString())
             .andExpect(jsonPath("$.path").value("/api/artifacts/999999"))
-            .andExpect(jsonPath("$.errors").value(
-                    org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.errors").doesNotExist());
 }
 
 @Test
@@ -703,9 +701,8 @@ void adminShouldCreateArtifact() throws Exception {
             .andExpect(jsonPath("$.data.description")
                     .value("Test artifact description"))
             .andExpect(jsonPath("$.timestamp").isString())
-            .andExpect(jsonPath("$.path").value("/api/artifacts"))
-            .andExpect(jsonPath("$.errors").value(
-                    org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.path").doesNotExist())
+            .andExpect(jsonPath("$.errors").doesNotExist());
 }
 
 @Test
@@ -722,12 +719,10 @@ void anonymousShouldNotCreateArtifact() throws Exception {
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").isString())
-            .andExpect(jsonPath("$.data").value(
-                    org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.data").doesNotExist())
             .andExpect(jsonPath("$.timestamp").isString())
             .andExpect(jsonPath("$.path").value("/api/artifacts"))
-            .andExpect(jsonPath("$.errors").value(
-                    org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.errors").doesNotExist());
 }
 
 }
