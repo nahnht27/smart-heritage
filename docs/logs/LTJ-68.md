@@ -25,12 +25,6 @@ Rà soát hợp đồng API, phân quyền, xác thực JWT và tính toàn vẹ
 
 ### 3.2. Kiểm thử API Content
 
-| Thành phần | Số test | Kết quả |
-|---|---:|---|
-| HeritageSite | 19 | PASS |
-| Artifact | 26 | PASS |
-| Multimedia | 20 | PASS |
-
 Các nội dung đã kiểm chứng:
 
 - Validation dữ liệu đầu vào theo DTO và hợp đồng API.
@@ -42,10 +36,6 @@ Các nội dung đã kiểm chứng:
 
 ### 3.3. Kiểm thử Beacon
 
-| Nhóm kiểm thử | Số test | Kết quả |
-|---|---:|---|
-| BeaconControllerTest và BeaconResolveValidationTest | 28 | PASS |
-
 Các nội dung đã kiểm chứng:
 
 - Resolve Beacon đang bật nhưng chưa liên kết Artifact.
@@ -55,12 +45,6 @@ Các nội dung đã kiểm chứng:
 - Dữ liệu của các Beacon hiện có được giữ nguyên khi cập nhật trùng định danh.
 
 ### 3.4. Visitor Interaction và PostgreSQL
-
-- Kiểm thử Controller ban đầu: 100 tests, PASS.
-- Kiểm thử hồi quy Controller sau thay đổi JWT: 105 tests, PASS.
-- `AuthControllerTest`: 23 tests, PASS.
-- PostgreSQL integration tests: 72 tests, PASS.
-- Kiểm thử xóa Beacon và bảo toàn Interaction: 1 test, PASS.
 
 Các kiểm thử PostgreSQL sử dụng cơ sở dữ liệu riêng `smart_heritage_test`.
 
@@ -73,9 +57,6 @@ Các kiểm thử PostgreSQL sử dụng cơ sở dữ liệu riêng `smart_heri
   - Beacon không tồn tại: API trả HTTP 404.
   - Beacon chưa được gán Artifact: API trả HTTP 400.
   - Xác nhận không tạo VisitorInteraction khi dữ liệu Beacon không hợp lệ.
-- Kết quả `VisitorInteractionControllerTest`: 20 tests,
-  0 failures, 0 errors, 0 skipped; BUILD SUCCESS.
-- Thời điểm hoàn thành: 2026-11-26T19:40:52Z.
 
 ### 3.5. Kiểm tra dữ liệu demo
 
@@ -94,41 +75,15 @@ Beacon Resolve trả thông tin liên kết với UUID hợp lệ và HTTP 404 v
 
 ## 4. Tổng hợp kiểm thử
 
-| Nhóm kiểm thử | Số test | Kết quả |
-|---|---:|---|
-| Controller ban đầu | 100 | PASS |
-| AuthControllerTest | 23 | PASS |
-| Controller regression sau JWT | 105 | PASS |
-| PostgreSQL integration | 72 | PASS |
-| Beacon PostgreSQL delete | 1 | PASS |
-| HeritageSiteControllerTest | 19 | PASS |
-| ArtifactControllerTest | 26 | PASS |
-| MultimediaControllerTest | 20 | PASS |
-| BeaconControllerTest và BeaconResolveValidationTest | 28 | PASS |
-| VisitorInteractionServiceTest | 20 | PASS |
-| VisitorInteractionControllerTest | 20 | PASS |
-| GlobalExceptionHandlerTest | 3 | PASS |
-| Combined regression | 98 | PASS |
+| Bộ kiểm thử | Lệnh | Tests | Failures | Errors | Skipped | Môi trường |
+|---|---|---:|---:|---:|---:|---|
+| Backend unit / controller | `./mvnw -B test` | 202 | 0 | 0 | 0 | Local và CI |
+| PostgreSQL integration | `./mvnw -B -Ppostgres-integration verify` | 73 | 0 | 0 | 0 | Chỉ CI (không chạy local) |
 
-**Các lần chạy kiểm thử bổ sung:**
-
-- `VisitorInteractionServiceTest`: 20 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS (2026-11-26 19:20:24).
-- `VisitorInteractionControllerTest`: 20 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS (2026-11-26 19:40:52).
-- `GlobalExceptionHandlerTest`: 3 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS (2026-11-26 19:00:11).
-- Combined regression gồm `AuthControllerTest`, `PublicContentAccessTest`, `BeaconControllerTest`, `ArtifactControllerTest`, `HeritageSiteControllerTest`, `MultimediaControllerTest`, `VisitorInteractionControllerTest` và `GlobalExceptionHandlerTest`: 98 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS (2026-11-26 19:04:08).
-
-Các kết quả trên là những lần chạy riêng biệt. Không cộng số lượng test giữa các lần chạy để tạo thành tổng số test duy nhất.
-
-**Phạm vi bằng chứng:** Các lần chạy xác nhận những nhóm chức năng được kiểm tra tại thời điểm tương ứng. Chưa xem đây là bằng chứng hoàn tất toàn bộ acceptance test S6-M2-03.
-
-### Bổ sung — Kiểm thử hồi quy xác thực, phân quyền và API
-
-- Chạy nhóm test: `AuthControllerTest`, `PublicContentAccessTest`, `BeaconControllerTest`, `ArtifactControllerTest`, `HeritageSiteControllerTest`, `MultimediaControllerTest`, `VisitorInteractionControllerTest`, `GlobalExceptionHandlerTest`.
-- Kết quả: **98 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**.
-- Riêng `MultimediaControllerTest`: 20 tests, không có lỗi.
-- Kết quả xác nhận nhóm API được kiểm tra hoạt động đồng thời sau các thay đổi gần đây.
-
-**Phạm vi bằng chứng:** kiểm thử hồi quy xác thực JWT, quyền truy cập, Content, Beacon, Visitor Interaction và xử lý ngoại lệ. Chưa xem đây là bằng chứng hoàn tất toàn bộ acceptance test S6-M2-03.
+- **SHA:** `e4be2b63d937f3167105bd023298480d8a9571b8` (đã sync `main` tại `fe75420`). Các commit sau SHA này chỉ thay đổi tài liệu.
+- **Local (2026-11-29):** Linux (WSL2), Eclipse Temurin 17.0.20.1, Maven 3.9.6.
+- **CI:** run `46251912932` (pull_request), attempt 2, 12/12 job success; JDK 17 Temurin, PostgreSQL `postgres:16-alpine`. Attempt 1 fail ở `postgres-integration` do Maven Central HTTP 429, chỉ rerun job fail.
+- PostgreSQL theo suite: `VisitorInteractionPostgresIT` 23, `DatabaseMigrationIT` 12, `SchemaDetectorIT` 16, `ArtifactQueryOptimizationIT` 5, `BeaconResolutionIntegrityIT` 17.
 
 ### Bổ sung — Kiểm tra API Response Envelope cho 403
 
@@ -140,9 +95,6 @@ Các kết quả trên là những lần chạy riêng biệt. Không cộng s�
   - `timestamp` là chuỗi
   - `path = /api/analytics/interactions/summary`
   - `errors = null`
-- Kết quả: `VisitorInteractionControllerTest` — 20 tests, 0 failures, 0 errors, 0 skipped.
-- Build: `BUILD SUCCESS`.
-- Thời điểm: `2026-11-26T20:12:09Z`.
 
 ### Bổ sung — Đối chiếu API Response Envelope
 
@@ -156,11 +108,6 @@ Các kết quả trên là những lần chạy riêng biệt. Không cộng s�
 - Not Found 404: đủ sáu trường; `path = /api/artifacts/999999`.
 - Conflict 409: đủ sáu trường; `path = /api/auth/register`.
 
-**Kết quả kiểm thử:**
-- `VisitorInteractionControllerTest`: 20 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS (2026-11-26T20:12:09Z).
-- `AuthControllerTest` và `ArtifactControllerTest`: tổng 49 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS (2026-11-26T20:17:32Z).
-- `GlobalExceptionHandlerTest`: 3 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS (2026-11-26T20:23:18Z).
-
 **Kiểm tra HTTP 500:**
 - Bổ sung assertion cho response của `GlobalExceptionHandler` khi gặp constraint không được nhận diện.
 - Đã xác minh đủ sáu trường của `ApiResponse`, bao gồm thông báo lỗi chung và request path.
@@ -171,12 +118,6 @@ Các kết quả trên là những lần chạy riêng biệt. Không cộng s�
 ### Kiểm tra API Multimedia — Đã xác minh
 
 **Kiểm thử:** `MultimediaControllerTest`
-
-- Tổng số kiểm thử: 23
-- Số kiểm thử thất bại: 0
-- Số kiểm thử gặp lỗi: 0
-- Số kiểm thử bị bỏ qua: 0
-- Kết quả: `BUILD SUCCESS`
 
 **Các trường hợp kiểm thử được bổ sung:**
 
@@ -191,12 +132,6 @@ Các kết quả trên là những lần chạy riêng biệt. Không cộng s�
 ### Kiểm thử Artifact API — Đã xác minh
 
 - Lớp kiểm thử: `ArtifactControllerTest`
-- Tổng số test: 28
-- Thành công: 28
-- Thất bại: 0
-- Lỗi: 0
-- Bỏ qua: 0
-- Kết quả: `BUILD SUCCESS`
 
 Các trường hợp bổ sung:
 - ADMIN tạo Artifact thành công; kiểm tra dữ liệu trả về và cấu trúc đủ 6 trường `ApiResponse`.
@@ -220,36 +155,19 @@ Các trường hợp kiểm thử được bổ sung:
 - Khai báo rõ hai origin được phép trong cấu hình `@SpringBootTest` của `CorsIntegrationTest`.
 - Giữ nguyên các cấu hình H2, JPA, Flyway và JWT hiện có trong môi trường test.
 
-**Kết quả kiểm thử CORS:**
+---
 
-- Lớp kiểm thử: `CorsIntegrationTest`.
-- Tổng số test: 11.
-- Failures: 0.
-- Errors: 0.
-- Skipped: 0.
-- Kết quả: `BUILD SUCCESS`.
+## M1 review decisions
 
-### Bổ sung — Kiểm thử hồi quy toàn bộ Backend
+- **Giữ contract `@JsonInclude(JsonInclude.Include.NON_NULL)`** cho `ApiResponse` (theo `docs/sprint-6/architecture/api-overview.md` và `docs/integration/api-contract.md`). Field `null` bị lược khỏi JSON.
+- **Bỏ `ApiResponseBodyAdvice`**: response thành công không có `path`; response lỗi vẫn có `path`.
+- **Giữ JWT fix**: token hợp lệ của user đã bị xóa → xử lý như anonymous thay vì lỗi 500.
+- Các mô tả ở các mục phía trên về "đủ sáu trường", `data = null`, `errors = null` hoặc `path` trên response thành công được ghi trước quyết định này và **không còn đúng**; test hiện tại assert các field đó không tồn tại (`doesNotExist()`).
 
-Đã chạy toàn bộ bộ kiểm thử Backend bằng Docker với Maven 3.9.6 và Eclipse Temurin 17.
+## Hành vi backend đã quan sát (không phải thay đổi của task)
 
-**Kết quả:**
+- `JwtAuthenticationFilter` bỏ qua token hết hạn hoặc sai chữ ký → request được xử lý như anonymous. Với `POST /api/interactions` (`permitAll`), event được ghi ẩn danh.
 
-| Chỉ tiêu | Kết quả |
-|---|---:|
-| Tổng số test | 187 |
-| Failures | 0 |
-| Errors | 0 |
-| Skipped | 0 |
-| Build | BUILD SUCCESS |
-- Thời gian thực hiện: 1 phút 56 giây.
-
-
-**Kết luận kiểm tra:**
-
-Toàn bộ 187 kiểm thử Backend trong lần chạy này đều thành công. Kết quả xác nhận các thay đổi hiện tại không làm phát sinh lỗi trong bộ kiểm thử hồi quy được thực thi.
-
-**Phạm vi bằng chứng:** Đây là kết quả của một lần chạy toàn bộ Backend test suite tại thời điểm nêu trên. Không cộng số lượng 187 test với các lần chạy riêng lẻ trước đó để tạo thành tổng số test duy nhất. Kết quả này chưa thay thế việc đối chiếu đầy đủ hợp đồng API và các nội dung nghiệm thu còn lại của S6-M2-02, S6-M2-03.
 ---
 
 ## Final Audit & Closure
@@ -262,20 +180,9 @@ Toàn bộ 187 kiểm thử Backend trong lần chạy này đều thành công.
 
 Các nội dung thuộc phạm vi kiểm tra hợp đồng API, xác thực, phân quyền và tính toàn vẹn dữ liệu Backend đã được rà soát và có bằng chứng kiểm thử tương ứng.
 
-### 2. Final controller verification — 2026-11-27
+### 2. Final verification
 
-Các test được chạy độc lập bằng Docker image `maven:3.9.6-eclipse-temurin-17`.
-
-| Test class | Tests | Failures | Errors | Skipped | Result |
-|---|---:|---:|---:|---:|---|
-| HeritageSiteControllerTest | 24 | 0 | 0 | 0 | PASS |
-| ArtifactControllerTest | 34 | 0 | 0 | 0 | PASS |
-| MultimediaControllerTest | 23 | 0 | 0 | 0 | PASS |
-| BeaconControllerTest | 10 | 0 | 0 | 0 | PASS |
-| BeaconResolveValidationTest | 18 | 0 | 0 | 0 | PASS |
-| **Total** | **109** | **0** | **0** | **0** | **PASS** |
-
-Cả năm lần chạy đều kết thúc với `BUILD SUCCESS`.
+Số liệu kiểm thử: xem bảng tại mục "4. Tổng hợp kiểm thử".
 
 ### 3. Source encoding correction
 
@@ -291,19 +198,14 @@ Cả năm lần chạy đều kết thúc với `BUILD SUCCESS`.
 
 Các bằng chứng trước đó trong tài liệu tiếp tục được giữ nguyên:
 
-- Full backend regression: 187 tests, 0 failures, 0 errors, 0 skipped.
-- PostgreSQL integration: 72 tests PASS trên database riêng `smart_heritage_test`.
-- CORS integration: 11/11 PASS.
+- Backend test suite và PostgreSQL integration: xem bảng tại mục "4. Tổng hợp kiểm thử".
 - Authentication, JWT, authorization và role restrictions: có các kết quả kiểm thử được ghi nhận tại mục 3.1 và các phần bổ sung.
 - API response envelope và GlobalExceptionHandler: có kiểm thử tương ứng.
 - Beacon mapping, duplicate identity và bảo toàn Visitor Interaction: có bằng chứng kiểm thử tương ứng.
 
-Các lần chạy là độc lập. Không cộng số lượng test giữa các lần chạy để tạo thành một tổng số duy nhất.
-
 ### 5. Scope and limitations
 
-- Kết quả 109 test bổ sung xác nhận các test controller được liệt kê, không thay thế PostgreSQL integration tests.
-- Bằng chứng PostgreSQL integration được tham chiếu từ các lần chạy đã ghi ở phần trước, không tuyên bố đã chạy lại trong lần xác minh ngày 2026-11-27.
+- PostgreSQL integration chỉ được chạy trên CI cho HEAD ghi tại mục 4, không chạy local.
 - Không tuyên bố hoàn tất kiểm thử native/device của Mobile.
 - S6-M2-03 là task nghiệm thu riêng, không thuộc phạm vi đóng S6-M2-02.
 
