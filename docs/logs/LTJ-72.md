@@ -3,7 +3,7 @@
 ## Thông tin chung
 
 - **Task:** LTJ-72 / S6-M3-03 — Final Android Demo Build & Mobile Release Preparation
-- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt trên commit `d99306e` (code giống `03e9c77`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46156883920), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46156880046) (lần chạy lại sau lỗi Maven Central 429). APK ký debug, chỉ dùng demo.
+- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt ngày 29/11/2026 trên commit `f5c37d8` (đã sync `main` `1bd2cd5`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46274289596), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46274283095) (lần chạy lại sau lỗi Maven Central 429). APK ký debug, chỉ dùng demo.
 - **Nhánh:** `LTJ-70`, tách từ `origin/main` @ `30aceea`
 - **Phạm vi:** app identity/branding, Expo config, EAS demo profile, hướng dẫn build/cài APK, metadata release.
 - **Ràng buộc:** không commit native generated folders, APK/AAB, keystore; không claim APK/device PASS khi chưa build/cài thật.
@@ -99,12 +99,12 @@ package, permissions, cleartext và URL API nhúng.
 
 ### 3.3 Automated checks
 
-Chạy ngày 28/11/2026 trên commit `03e9c77` (worktree sạch, Node 24.15.0, npm
-11.12.1). `npm ci` không cờ bị lỗi; cài bằng `npm ci --legacy-peer-deps`.
+Chạy ngày 29/11/2026 trên commit `f5c37d8` (worktree sạch, Node 24.15.0, npm
+11.12.1), cài bằng `npm ci --legacy-peer-deps` (ngày 28/11, `npm ci` không cờ bị lỗi).
 
 | Check | Kết quả |
 |---|---|
-| `npx jest --ci` | **PASS** — 15 suites, 139 tests |
+| `npx jest --ci` | **PASS** — 15 suites, 147 tests |
 | `npm run lint` | **PASS** |
 | `npx tsc --noEmit` | **PASS** trên worktree sạch |
 | `npm audit` | 35 lỗ hổng (29 moderate, 6 high); không chạy `npm audit fix` |
@@ -196,8 +196,8 @@ Thay đổi: tải gói nội dung xem offline, xếp hàng tương tác khi m�
 chỉ máy chủ, hiện nguồn ảnh, xin thêm `ACCESS_COARSE_LOCATION` (Android 12+ bỏ
 qua yêu cầu chỉ xin vị trí chính xác).
 
-Kiểm tra tự động (chạy lại trên `03e9c77`): Jest 139 test, TypeScript, lint
-**PASS**; backend 166 unit test và 75 test PostgreSQL 16 **PASS**.
+Kiểm tra tự động (chạy lại trên `f5c37d8` ngày 29/11/2026): Jest 147 test, TypeScript, lint
+**PASS**; backend 209 unit test (local và CI) và 76 test PostgreSQL 16 (CI) **PASS**.
 
 Chạy thử trên **Android 14 emulator x86_64** (không phải thiết bị thật, bản build
 trước khi sửa phần hiển thị nguồn ảnh): tải gói 12 hiện vật **PASS**; chế độ máy

@@ -3,7 +3,7 @@
 ## Thông tin chung
 
 - **Task:** LTJ-70 / S6-M3-01 — Physical iBeacon End-to-End Acceptance
-- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt trên commit `d99306e` (code giống `03e9c77`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46156883920), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46156880046) (lần chạy lại sau lỗi Maven Central 429). Phạm vi nghiệm thu dùng beacon giả lập; beacon phần cứng chưa kiểm chứng, Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
+- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt ngày 29/11/2026 trên commit `f5c37d8` (đã sync `main` `1bd2cd5`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46274289596), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46274283095) (lần chạy lại sau lỗi Maven Central 429). Phạm vi nghiệm thu dùng beacon giả lập; beacon phần cứng chưa kiểm chứng, Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
 - **Nhánh:** `LTJ-70`
 - **Phạm vi:** Android physical device + iBeacon thật → Resolve API → artifact detail → `BEACON_TRIGGER`; cooldown/lifecycle.
 - **Kết luận nhanh:** Ngày 28/11/2026 các tiêu chí chức năng **PASS trên điện thoại thật với beacon giả lập**. Beacon phần cứng và tắt dịch vụ Vị trí vẫn **NOT VERIFIED**; Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
@@ -24,14 +24,15 @@ Checklist thao tác đầy đủ:
 
 ## 2. Evidence tự động đã có
 
-Chạy lại ngày 28/11/2026 trên commit `03e9c77` (worktree sạch). Dòng Docker API
-smoke và thiết bị giữ nguyên từ LTJ-58, không chạy lại:
+Chạy lại ngày 29/11/2026 trên commit `f5c37d8` (backend unit và Jest: local và CI;
+PostgreSQL: chỉ CI). Dòng Docker API smoke và thiết bị giữ nguyên từ LTJ-58, không
+chạy lại:
 
 | Evidence | Kết quả |
 |---|---|
-| Backend unit tests | **PASS** — 166 tests |
+| Backend unit tests | **PASS** — 209 tests |
 | `BeaconResolutionIntegrityIT` trên PostgreSQL 16 | **PASS** — 17 tests |
-| Mobile Jest | **PASS** — 15 suites, 139 tests |
+| Mobile Jest | **PASS** — 15 suites, 147 tests |
 | Docker live API resolve/interaction | **PASS** — 200/404, `BEACON_TRIGGER` persisted |
 | Android native build/device | **NOT VERIFIED** |
 

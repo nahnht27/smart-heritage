@@ -3,7 +3,7 @@
 ## Thông tin chung
 
 - **Task:** LTJ-71 / S6-M3-02 — Real-Device Multimedia Playback Acceptance
-- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt trên commit `d99306e` (code giống `03e9c77`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46156883920), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46156880046) (lần chạy lại sau lỗi Maven Central 429). Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
+- **Trạng thái task:** **Hoàn thành** — td041 xác nhận ngày 28/11/2026; CI 12/12 đạt ngày 29/11/2026 trên commit `f5c37d8` (đã sync `main` `1bd2cd5`): [pull_request](https://github.com/nahnht27/smart-heritage/actions/runs/46274289596), [push](https://github.com/nahnht27/smart-heritage/actions/runs/46274283095) (lần chạy lại sau lỗi Maven Central 429). Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
 - **Nhánh:** `LTJ-70`
 - **Phạm vi:** audio/video playback, loading/error/retry, lifecycle khi blur/background, chuyển artifact, unmount và single-playback trên Android device.
 - **Kết luận nhanh:** Ngày 28/11/2026 mọi tiêu chí chức năng **PASS trên điện thoại thật** theo người test. Video bằng chứng: [demo.mp4](../evidence/demo.mp4).
@@ -13,12 +13,12 @@
 
 ## 1. Evidence tự động đã có
 
-Jest, lint và TypeScript chạy lại ngày 28/11/2026 trên commit `03e9c77`; các dòng
+Jest, lint và TypeScript chạy lại ngày 29/11/2026 trên commit `f5c37d8`; các dòng
 còn lại giữ nguyên từ LTJ-59:
 
 | Evidence | Kết quả |
 |---|---|
-| Jest | **PASS** — 15 suites, 139 tests |
+| Jest | **PASS** — 15 suites, 147 tests |
 | `npm run lint` | **PASS** |
 | Source TypeScript | **PASS** |
 | Backend media API smoke | **PASS** |
@@ -33,7 +33,7 @@ native thật.
 
 | Hạng mục | Kết quả |
 |---|---|
-| Mobile Jest | **PASS** — 12 suites, 108 tests (số tại ngày 20/11; hiện tại 139, xem mục 1) |
+| Mobile Jest | **PASS** — 12 suites, 108 tests (số tại ngày 20/11; hiện tại 147, xem mục 1) |
 | `npm run lint` | **PASS** |
 | Source TypeScript | **PASS** |
 | Backend media API | **PASS** — artifact `1` trả image/audio/video |
