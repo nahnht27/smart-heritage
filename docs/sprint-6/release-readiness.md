@@ -175,11 +175,11 @@ Chi tiết:
 | `docker compose config --quiet` (dev) | PASS |
 | Production Compose config với `.env.production.example` | PASS |
 | YAML workflow CI parse | PASS, 9 job |
-| Backend `./mvnw -B test` | PASS — 154 test |
+| Backend `./mvnw -B test` | PASS — 211 test (`main` `307aecf`: local 03/12/2026 và CI) |
 | Frontend lint | PASS |
-| Frontend Vitest | PASS — 104 test |
+| Frontend Vitest | PASS — 167 test (`main` `307aecf`: local 03/12/2026 và CI) |
 | Frontend typecheck + Vite build | PASS |
-| Mobile Jest | PASS — 108 test |
+| Mobile Jest | PASS — 147 test (`main` `307aecf`: local 03/12/2026 và CI) |
 | `git diff --check` | PASS |
 
 Máy kiểm tra S6 **không có Docker daemon** (`/var/run/docker.sock` không truy
@@ -201,6 +201,8 @@ Các job bắt buộc:
 
 `mobile-static-analysis` vẫn là advisory do technical debt TypeScript/ESLint có
 sẵn. Kết quả CI cuối cùng được ghi tại PR Sprint 6 và run tương ứng.
+
+Final main CI: run [46285384691](https://github.com/nahnht27/smart-heritage/actions/runs/46285384691) on `307aecf`, 12/12.
 
 ## 9. Giới hạn và known issues
 

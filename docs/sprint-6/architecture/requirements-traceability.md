@@ -1,8 +1,8 @@
 # Smart Heritage — Requirements Traceability
 
 Status: **honest as-built traceability** at `main` (`6e11c0b`). Rows FR-V04–V06,
-FR-S04, NFR-R02 and NFR-R03 and item 7 of section 7 reflect branch `LTJ-70`
-(code at `03e9c77`; queue ownership fix and FR-S01 updated afterwards).
+FR-S04, NFR-R02 and NFR-R03 and item 7 of section 7 reflect the `LTJ-70` work
+(including the queue ownership fix and FR-S01 update), merged into `main` (`307aecf`).
 Sources: `docs/requirements/01_project_scope.md`,
 `02_functional_requirements.md`, `03_non_functional_requirements.md`, and the
 code paths listed as evidence.
