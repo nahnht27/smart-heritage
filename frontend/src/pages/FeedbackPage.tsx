@@ -392,7 +392,7 @@ export default function FeedbackPage() {
             <option value="ALL">Status: All</option>
             <option value="PENDING">Pending</option>
             <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
+            <option value="HIDDEN">Hidden</option>
             <option value="PUBLISHED">Published</option>
             <option value="DRAFT">Draft</option>
           </select>
@@ -474,7 +474,7 @@ export default function FeedbackPage() {
                             ? 'feedback-status-badge--pending'
                             : item.status === 'APPROVED' || item.status === 'PUBLISHED'
                             ? 'feedback-status-badge--approved'
-                            : item.status === 'REJECTED'
+                            : item.status === 'HIDDEN' || item.status === 'REJECTED'
                             ? 'feedback-status-badge--rejected'
                             : 'feedback-status-badge--draft'
                         }`}
@@ -654,7 +654,7 @@ export default function FeedbackPage() {
                         ? 'feedback-status-badge--pending'
                         : viewingItem.status === 'APPROVED' || viewingItem.status === 'PUBLISHED'
                         ? 'feedback-status-badge--approved'
-                        : viewingItem.status === 'REJECTED'
+                        : viewingItem.status === 'HIDDEN' || viewingItem.status === 'REJECTED'
                         ? 'feedback-status-badge--rejected'
                         : 'feedback-status-badge--draft'
                     }`}
@@ -806,7 +806,7 @@ export default function FeedbackPage() {
                         <>
                           <option value="PENDING">Pending</option>
                           <option value="APPROVED">Approved</option>
-                          <option value="REJECTED">Rejected</option>
+                          <option value="HIDDEN">Hidden</option>
                         </>
                       )}
                     </select>
