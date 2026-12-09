@@ -269,7 +269,9 @@ class DatabaseMigrationIT {
 
                 assertHistory(connection, "3", "BASELINE");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(3, countHistoryRows(connection));
+                assertHistory(connection, "5", "SQL");
+                assertHistory(connection, "6", "SQL");
+                assertEquals(4, countHistoryRows(connection));
             }
         }
     }

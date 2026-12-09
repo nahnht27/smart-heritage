@@ -4,7 +4,7 @@
 -- moderation audit records are preserved if an artifact is later removed,
 -- rather than silently deleting feedback metrics.
 
-CREATE TABLE public.feedback (
+CREATE TABLE IF NOT EXISTS public.feedback (
     id integer NOT NULL,
     artifact_id integer,
     visitor_id uuid NOT NULL,
@@ -23,14 +23,14 @@ CREATE TABLE public.feedback (
     CONSTRAINT ck_feedback_status CHECK (status::text IN ('PENDING', 'APPROVED', 'HIDDEN'))
 );
 
-CREATE SEQUENCE public.feedback_id_seq
+CREATE SEQUENCE IF NOT EXISTS public.feedback_id_seq
     AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
 
 ALTER SEQUENCE public.feedback_id_seq OWNED BY public.feedback.id;
 ALTER TABLE ONLY public.feedback
     ALTER COLUMN id SET DEFAULT nextval('public.feedback_id_seq'::regclass);
 
-CREATE INDEX idx_feedback_status ON public.feedback (status);
-CREATE INDEX idx_feedback_artifact_id ON public.feedback (artifact_id);
-CREATE INDEX idx_feedback_rating ON public.feedback (rating);
-CREATE INDEX idx_feedback_created_at ON public.feedback (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON public.feedback (status);
+CREATE INDEX IF NOT EXISTS idx_feedback_artifact_id ON public.feedback (artifact_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_rating ON public.feedback (rating);
+CREATE INDEX IF NOT EXISTS idx_feedback_created_at ON public.feedback (created_at DESC);
