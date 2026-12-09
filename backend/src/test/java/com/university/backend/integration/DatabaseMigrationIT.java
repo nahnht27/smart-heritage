@@ -55,9 +55,9 @@ class DatabaseMigrationIT {
             Flyway flyway = flyway(database.url());
             MigrateResult result = flyway.migrate();
 
-            assertEquals(5, result.migrationsExecuted);
+            assertEquals(6, result.migrationsExecuted);
             flyway.validate();
-            assertEquals("5", flyway.info().current().getVersion().getVersion());
+            assertEquals("6", flyway.info().current().getVersion().getVersion());
 
             try (Connection connection = database.connect()) {
                 assertTable(connection, "role");
@@ -67,6 +67,7 @@ class DatabaseMigrationIT {
                 assertTable(connection, "multimedia");
                 assertTable(connection, "visitor_interaction");
                 assertTable(connection, "beacon");
+                assertTable(connection, "feedback");
 
                 assertColumn(connection, "visitor_interaction", "user_id", "integer", true);
                 assertColumn(connection, "visitor_interaction", "visitor_id", "uuid", false);
@@ -85,6 +86,8 @@ class DatabaseMigrationIT {
                 assertHistory(connection, "2", "SQL");
                 assertHistory(connection, "3", "SQL");
                 assertHistory(connection, "4", "SQL");
+                assertHistory(connection, "5", "SQL");
+                assertHistory(connection, "6", "SQL");
             }
 
             assertEquals(0, flyway.migrate().migrationsExecuted);
@@ -127,13 +130,15 @@ class DatabaseMigrationIT {
             baseline.baseline();
 
             MigrateResult result = flyway(database.url()).migrate();
-            assertEquals(2, result.migrationsExecuted);
+            assertEquals(3, result.migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertCurrentData(connection);
                 assertHistory(connection, "3", "BASELINE");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(3, countHistoryRows(connection));
+                assertHistory(connection, "5", "SQL");
+                assertHistory(connection, "6", "SQL");
+                assertEquals(4, countHistoryRows(connection));
                 assertColumn(connection, "visitor_interaction", "visitor_id", "uuid", false);
                 assertColumn(connection, "visitor_interaction", "beacon_id", "integer", true);
                 assertForeignKeyDeleteAction(
@@ -163,7 +168,7 @@ class DatabaseMigrationIT {
             Flyway baseline = baselined(database.url(), "2");
             baseline.baseline();
 
-            assertEquals(3, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(4, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertV2Data(connection);
@@ -174,7 +179,9 @@ class DatabaseMigrationIT {
                 assertHistory(connection, "2", "BASELINE");
                 assertHistory(connection, "3", "SQL");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(4, countHistoryRows(connection));
+                assertHistory(connection, "5", "SQL");
+                assertHistory(connection, "6", "SQL");
+                assertEquals(5, countHistoryRows(connection));
             }
         }
     }
@@ -191,7 +198,7 @@ class DatabaseMigrationIT {
             Flyway baseline = baselined(database.url(), "1");
             baseline.baseline();
 
-            assertEquals(4, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(5, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertLegacyDataPreserved(connection);
@@ -212,7 +219,9 @@ class DatabaseMigrationIT {
                 assertHistory(connection, "2", "SQL");
                 assertHistory(connection, "3", "SQL");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(5, countHistoryRows(connection));
+                assertHistory(connection, "5", "SQL");
+                assertHistory(connection, "6", "SQL");
+                assertEquals(6, countHistoryRows(connection));
             }
         }
     }
@@ -231,7 +240,7 @@ class DatabaseMigrationIT {
             Flyway baseline = baselined(database.url(), "3");
             baseline.baseline();
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertCurrentData(connection);
@@ -330,7 +339,7 @@ class DatabaseMigrationIT {
             executeSql(database, "alter table visitor_interaction "
                     + "rename constraint fk_visitor_interaction_beacon to fk_exact_beacon");
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertExactBeaconForeignKey(connection, "fk_exact_beacon", "n");
@@ -355,7 +364,7 @@ class DatabaseMigrationIT {
                     + "add constraint fk_exact_no_action "
                     + "foreign key (beacon_id) references beacon(beacon_id)");
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertCurrentData(connection);
@@ -417,7 +426,7 @@ class DatabaseMigrationIT {
                     + "add constraint fk_exact_wrong_action "
                     + "foreign key (beacon_id) references beacon(beacon_id)");
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertEquals(2, queryInt(connection,
@@ -467,7 +476,7 @@ class DatabaseMigrationIT {
                         """);
             }
 
-            assertEquals(1, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertEquals(1, queryInt(connection,

@@ -46,6 +46,7 @@ state AS (
             AND to_regclass('public."user"') IS NOT NULL AS has_base_tables,
         to_regclass('public.beacon') IS NOT NULL AS has_beacon,
         to_regclass('public.multimedia_file') IS NOT NULL AS has_multimedia_file,
+        to_regclass('public.feedback') IS NOT NULL AS has_feedback,
         EXISTS (
             SELECT 1
             FROM information_schema.columns
@@ -361,7 +362,10 @@ latest AS (
     SELECT
         requirements.*,
         requirements.has_v4_shape
-            AND requirements.has_multimedia_file AS has_v5_shape
+            AND requirements.has_multimedia_file AS has_v5_shape,
+        requirements.has_v4_shape
+            AND requirements.has_multimedia_file
+            AND requirements.has_feedback AS has_v6_shape
     FROM requirements
 )
 SELECT
@@ -374,8 +378,10 @@ SELECT
                 WHEN history.flyway_version = '3' AND has_v3_shape THEN '3'
                 WHEN history.flyway_version = '4' AND has_v4_shape THEN '4'
                 WHEN history.flyway_version = '5' AND has_v5_shape THEN '5'
+                WHEN history.flyway_version = '6' AND has_v6_shape THEN '6'
                 ELSE 'UNEXPECTED'
             END
+        WHEN has_v6_shape THEN '6'
         WHEN has_v5_shape THEN '5'
         WHEN has_v4_shape THEN '4'
         WHEN has_v3_shape THEN '3'
@@ -404,6 +410,7 @@ SELECT
     latest.has_event_id_unique,
     latest.has_beacon_fk_set_null,
     latest.has_v4_shape,
-    latest.has_v5_shape
+    latest.has_v5_shape,
+    latest.has_v6_shape
 FROM latest
 CROSS JOIN history;

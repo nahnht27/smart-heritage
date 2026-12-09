@@ -20,7 +20,7 @@ CREATE TABLE public.feedback (
         REFERENCES public.artifact (artifact_id)
         ON DELETE SET NULL,
     CONSTRAINT ck_feedback_rating CHECK (rating BETWEEN 1 AND 5),
-    CONSTRAINT ck_feedback_status CHECK (status IN ('PENDING', 'APPROVED', 'HIDDEN'))
+    CONSTRAINT ck_feedback_status CHECK (status::text IN ('PENDING', 'APPROVED', 'HIDDEN'))
 );
 
 CREATE SEQUENCE public.feedback_id_seq

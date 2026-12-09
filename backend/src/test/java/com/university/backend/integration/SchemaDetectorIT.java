@@ -102,7 +102,7 @@ class SchemaDetectorIT {
     @Test
     void v5SchemaIsDetected() throws Exception {
         try (Database database = Database.create("v5")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
 
             Detection detection = detect(database);
 
@@ -114,12 +114,37 @@ class SchemaDetectorIT {
     @Test
     void v5HistoryWithoutMediaTableIsNotAccepted() throws Exception {
         try (Database database = Database.create("missing_media")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "drop table multimedia_file");
 
             Detection detection = detect(database);
 
             assertEquals("UNEXPECTED", detection.detectedVersion());
+        }
+    }
+
+    @Test
+    void v6SchemaIsDetected() throws Exception {
+        try (Database database = Database.create("v6")) {
+            flyway(database.url()).migrate();
+
+            Detection detection = detect(database);
+
+            assertEquals("6", detection.detectedVersion());
+            assertEquals("6", detection.flywayVersion());
+        }
+    }
+
+    @Test
+    void v6HistoryWithoutFeedbackTableIsNotAccepted() throws Exception {
+        try (Database database = Database.create("missing_feedback")) {
+            flyway(database.url()).migrate();
+            execute(database, "drop table feedback");
+
+            Detection detection = detect(database);
+
+            assertEquals("UNEXPECTED", detection.detectedVersion());
+            assertEquals("6", detection.flywayVersion());
         }
     }
 
@@ -144,7 +169,7 @@ class SchemaDetectorIT {
     @Test
     void v4MissingRequiredIndexIsNotAccepted() throws Exception {
         try (Database database = Database.create("missing_index")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "drop index idx_visitor_interaction_interacted_at");
 
             Detection detection = detect(database);
@@ -158,7 +183,7 @@ class SchemaDetectorIT {
     @Test
     void v4IndexOnWrongColumnIsNotAccepted() throws Exception {
         try (Database database = Database.create("wrong_index")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             try (Connection connection = database.connect();
                  Statement statement = connection.createStatement()) {
                 statement.execute("drop index idx_visitor_interaction_interacted_at");
@@ -177,7 +202,7 @@ class SchemaDetectorIT {
     @Test
     void v4MissingMajorCheckIsNotAccepted() throws Exception {
         try (Database database = Database.create("missing_major")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "alter table beacon drop constraint ck_beacon_major_range");
 
             Detection detection = detect(database);
@@ -192,7 +217,7 @@ class SchemaDetectorIT {
     @Test
     void v4WrongMajorExpressionIsNotAccepted() throws Exception {
         try (Database database = Database.create("wrong_major_check")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "alter table beacon drop constraint ck_beacon_major_range");
             execute(database, "alter table beacon add constraint ck_beacon_major_range "
                     + "check (major between 0 and 100)");
@@ -210,7 +235,7 @@ class SchemaDetectorIT {
     @Test
     void v4WrongMinorExpressionIsNotAccepted() throws Exception {
         try (Database database = Database.create("wrong_minor_check")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "alter table beacon drop constraint ck_beacon_minor_range");
             execute(database, "alter table beacon add constraint ck_beacon_minor_range "
                     + "check (minor between 0 and 100)");
@@ -228,7 +253,7 @@ class SchemaDetectorIT {
     @Test
     void v4MissingMinorCheckIsNotAccepted() throws Exception {
         try (Database database = Database.create("missing_minor")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "alter table beacon drop constraint ck_beacon_minor_range");
 
             Detection detection = detect(database);
@@ -243,7 +268,7 @@ class SchemaDetectorIT {
     @Test
     void v4MissingEnabledDefaultIsNotAccepted() throws Exception {
         try (Database database = Database.create("missing_default")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "alter table beacon alter column enabled drop default");
 
             Detection detection = detect(database);
@@ -257,7 +282,7 @@ class SchemaDetectorIT {
     @Test
     void v4NullableEnabledIsNotAccepted() throws Exception {
         try (Database database = Database.create("nullable_enabled")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             execute(database, "alter table beacon alter column enabled drop not null");
 
             Detection detection = detect(database);
@@ -271,7 +296,7 @@ class SchemaDetectorIT {
     @Test
     void v4WrongForeignKeyActionIsNotAccepted() throws Exception {
         try (Database database = Database.create("wrong_fk")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), "5").migrate();
             try (Connection connection = database.connect()) {
                 try (Statement statement = connection.createStatement()) {
                     statement.execute("alter table visitor_interaction "
