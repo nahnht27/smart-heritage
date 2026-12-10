@@ -177,13 +177,6 @@ export default function FeedbackPage() {
   }
 
   // Form modal handlers
-  function openCreateModal() {
-    setEditingItem(null)
-    setFormData(emptyFormData)
-    setFormError('')
-    setShowFormModal(true)
-  }
-
   function openEditModal(item: FeedbackItem) {
     setEditingItem(item)
     setFormData({
@@ -282,13 +275,6 @@ export default function FeedbackPage() {
           <h1 className="feedback-title">Feedback / Content Management</h1>
           <p className="feedback-subtitle">Manage user feedback and website content</p>
         </div>
-        <button
-          type="button"
-          className="feedback-primary-button"
-          onClick={openCreateModal}
-        >
-          <span>+ Add Content</span>
-        </button>
       </header>
 
       {/* Alerts */}
