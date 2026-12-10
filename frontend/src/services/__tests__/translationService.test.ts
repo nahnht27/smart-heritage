@@ -1,15 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   getAllTranslations,
-  getTranslationById,
-  createTranslation,
-  updateTranslation,
+  saveTranslation,
   deleteTranslation,
   computeTranslationStats,
-  resetMockTranslations,
 } from '../translationService'
 import * as apiClient from '../apiClient'
-import type { Translation, TranslationRequest } from '../../types/translation'
+import type { Translation } from '../../types/translation'
 
 vi.mock('../apiClient', () => ({
   apiRequest: vi.fn(),
@@ -26,198 +23,201 @@ vi.mock('../apiClient', () => ({
 describe('translationService', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    resetMockTranslations()
   })
 
-  const mockTranslation: Translation = {
+  const translated: Translation = {
     id: 1,
-    contentType: 'SITE',
-    contentId: 1,
-    contentName: 'Imperial Citadel',
-    language: 'en',
-    title: 'The Imperial Citadel of Hue',
-    description: 'Historical site in Hue, Vietnam.',
-    status: 'PUBLISHED',
-    updatedAt: '2025-05-10',
+    artifactId: 10,
+    artifactName: 'Imperial Throne',
+    language: 'vi',
+    name: 'Ngai vang',
+    description: 'Mo ta',
+    updatedAt: '2026-12-08T10:00:00Z',
   }
 
-  it('fetches translations from /api/admin/translations when backend returns data', async () => {
-    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
-      success: true,
-      message: 'Translations retrieved successfully',
-      data: [mockTranslation],
-    })
+  const missing: Translation = {
+    id: null,
+    artifactId: 11,
+    artifactName: 'Bronze Urn',
+    language: 'vi',
+    name: null,
+    description: null,
+    updatedAt: null,
+  }
 
-    const result = await getAllTranslations({ language: 'en', q: 'Imperial' })
-
-    expect(apiClient.apiRequest).toHaveBeenCalledWith(
-      '/api/admin/translations?q=Imperial&language=en',
-    )
-    expect(result.items).toEqual([mockTranslation])
-    expect(result.totalElements).toBe(1)
+  const page = (items: Translation[], totalElements = items.length) => ({
+    success: true,
+    message: 'Translations retrieved successfully',
+    data: {
+      content: items,
+      page: 0,
+      size: 10,
+      totalElements,
+      totalPages: Math.max(1, Math.ceil(totalElements / 10)),
+    },
   })
 
-  it('falls back to mock data when backend endpoint returns 404', async () => {
-    const error = new apiClient.ApiError('Not found', 404)
-    vi.mocked(apiClient.apiRequest).mockRejectedValueOnce(error)
+  it('fetches a page of translations from /api/admin/translations', async () => {
+    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce(page([translated]))
 
-    const result = await getAllTranslations({ language: 'en' })
-
-    expect(result.items.length).toBeGreaterThan(0)
-    expect(result.items.every((item) => item.language === 'en')).toBe(true)
-  })
-
-  it('fetches single translation by id', async () => {
-    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
-      success: true,
-      message: 'Translation retrieved successfully',
-      data: mockTranslation,
-    })
-
-    const result = await getTranslationById(1)
-    expect(apiClient.apiRequest).toHaveBeenCalledWith('/api/admin/translations/1')
-    expect(result).toEqual(mockTranslation)
-  })
-
-  it('creates translation via POST /api/admin/translations', async () => {
-    const payload: TranslationRequest = {
-      contentType: 'SITE',
-      contentId: 1,
+    const result = await getAllTranslations({
+      q: ' Throne ',
+      artifactId: 10,
       language: 'vi',
-      title: 'Hoàng thành Huế',
-      description: 'Di tích cố đô Huế.',
-      status: 'PUBLISHED',
+      page: 1,
+      size: 5,
+    })
+
+    expect(apiClient.apiRequest).toHaveBeenCalledWith(
+      '/api/admin/translations?q=Throne&artifactId=10&language=vi&page=1&size=5',
+    )
+    expect(result).toEqual({ items: [translated], totalElements: 1, totalPages: 1 })
+  })
+
+  it('omits ALL, empty and false filters from the query string', async () => {
+    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce(page([]))
+
+    await getAllTranslations({ q: '  ', language: 'ALL', missing: false })
+
+    expect(apiClient.apiRequest).toHaveBeenCalledWith('/api/admin/translations')
+  })
+
+  it('requests the missing-translation view with missing=true', async () => {
+    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce(page([missing]))
+
+    const result = await getAllTranslations({ language: 'vi', missing: true })
+
+    expect(apiClient.apiRequest).toHaveBeenCalledWith(
+      '/api/admin/translations?language=vi&missing=true',
+    )
+    expect(result.items[0].id).toBeNull()
+  })
+
+  it('does not fall back to mock data: 404, 501 and network errors propagate', async () => {
+    for (const status of [404, 501, 0, 500]) {
+      vi.mocked(apiClient.apiRequest).mockRejectedValueOnce(
+        new apiClient.ApiError(`failed ${status}`, status),
+      )
+      await expect(getAllTranslations()).rejects.toMatchObject({
+        message: `failed ${status}`,
+        status,
+      })
     }
-
-    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
-      success: true,
-      message: 'Translation created successfully',
-      data: { ...mockTranslation, ...payload, id: 99 },
-    })
-
-    const result = await createTranslation(payload)
-
-    expect(apiClient.apiRequest).toHaveBeenCalledWith(
-      '/api/admin/translations',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    )
-    expect(result.id).toBe(99)
-    expect(result.title).toBe('Hoàng thành Huế')
   })
 
-  it('updates translation via PUT /api/admin/translations/{id}', async () => {
-    const payload: TranslationRequest = {
-      contentType: 'SITE',
-      contentId: 1,
-      language: 'en',
-      title: 'Updated Title',
-      description: 'Updated Description',
-      status: 'PUBLISHED',
-    }
-
-    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
-      success: true,
-      message: 'Translation updated successfully',
-      data: { ...mockTranslation, ...payload },
-    })
-
-    const result = await updateTranslation(1, payload)
-
-    expect(apiClient.apiRequest).toHaveBeenCalledWith(
-      '/api/admin/translations/1',
-      expect.objectContaining({
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      }),
-    )
-    expect(result.title).toBe('Updated Title')
-  })
-
-  it('deletes translation via DELETE /api/admin/translations/{id}', async () => {
-    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
-      success: true,
-      message: 'Translation deleted successfully',
-      data: undefined,
-    })
-
-    await deleteTranslation(1)
-
-    expect(apiClient.apiRequest).toHaveBeenCalledWith(
-      '/api/admin/translations/1',
-      expect.objectContaining({
-        method: 'DELETE',
-      }),
-    )
-  })
-
-  it('flags real API data as not demo and 404 fallback as demo', async () => {
+  it('rejects an unexpected response shape', async () => {
     vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
       success: true,
       message: 'OK',
-      data: [mockTranslation],
+      data: [translated] as never,
     })
-    expect((await getAllTranslations()).isDemo).toBe(false)
 
-    vi.mocked(apiClient.apiRequest).mockRejectedValueOnce(
-      new apiClient.ApiError('Not found', 404),
+    await expect(getAllTranslations()).rejects.toThrow(
+      'Unexpected translation response format.',
     )
-    expect((await getAllTranslations()).isDemo).toBe(true)
   })
 
-  it('does not fall back on non-endpoint errors such as 500', async () => {
-    vi.mocked(apiClient.apiRequest).mockRejectedValueOnce(
-      new apiClient.ApiError('boom', 500),
+  it('upserts via PUT /api/admin/artifacts/{id}/translations/{lang}', async () => {
+    const payload = { name: 'Ngai vang', description: 'Mo ta' }
+    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
+      success: true,
+      message: 'Translation saved successfully',
+      data: translated,
+    })
+
+    const result = await saveTranslation(10, 'vi', payload)
+
+    expect(apiClient.apiRequest).toHaveBeenCalledWith(
+      '/api/admin/artifacts/10/translations/vi',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify(payload) }),
     )
-    await expect(getAllTranslations()).rejects.toThrow('boom')
+    expect(result).toEqual(translated)
+  })
+
+  it('url-encodes the language path segment', async () => {
+    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+      data: translated,
+    })
+
+    await saveTranslation(10, 'a/b', { name: 'x' })
+
+    expect(vi.mocked(apiClient.apiRequest).mock.calls[0][0]).toBe(
+      '/api/admin/artifacts/10/translations/a%2Fb',
+    )
+  })
+
+  it('surfaces server validation errors when saving', async () => {
+    vi.mocked(apiClient.apiRequest).mockRejectedValueOnce(
+      new apiClient.ApiError('Request validation failed', 400),
+    )
+
+    await expect(saveTranslation(10, 'vi', { name: '' })).rejects.toMatchObject({
+      status: 400,
+    })
+  })
+
+  it('throws when a successful save returns no data', async () => {
+    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+    })
+
+    await expect(saveTranslation(10, 'vi', { name: 'x' })).rejects.toThrow(
+      'Failed to save translation.',
+    )
+  })
+
+  it('deletes via DELETE /api/admin/artifacts/{id}/translations/{lang}', async () => {
+    vi.mocked(apiClient.apiRequest).mockResolvedValueOnce({
+      success: true,
+      message: 'Translation deleted successfully',
+    })
+
+    await deleteTranslation(10, 'vi')
+
+    expect(apiClient.apiRequest).toHaveBeenCalledWith(
+      '/api/admin/artifacts/10/translations/vi',
+      expect.objectContaining({ method: 'DELETE' }),
+    )
+  })
+
+  it('propagates a 404 when deleting a translation that does not exist', async () => {
+    vi.mocked(apiClient.apiRequest).mockRejectedValueOnce(
+      new apiClient.ApiError('Translation not found', 404),
+    )
+
+    await expect(deleteTranslation(10, 'fr')).rejects.toMatchObject({ status: 404 })
   })
 
   it('returns zero stats for an empty dataset (no artificial defaults)', () => {
     expect(computeTranslationStats([])).toEqual({
-      totalContent: 0,
+      totalArtifacts: 0,
       translated: 0,
-      draft: 0,
+      missing: 0,
       scope: 'all-results',
     })
   })
 
-  it('counts actual published and draft records only', () => {
+  it('counts translated rows, missing rows and distinct artifacts', () => {
     const stats = computeTranslationStats([
-      { ...mockTranslation, id: 1, contentId: 1, status: 'PUBLISHED' },
-      { ...mockTranslation, id: 2, contentId: 1, status: 'PUBLISHED' },
-      { ...mockTranslation, id: 3, contentId: 2, status: 'DRAFT' },
+      translated,
+      { ...translated, id: 2, language: 'en' },
+      missing,
     ])
     expect(stats).toEqual({
-      totalContent: 2,
+      totalArtifacts: 2,
       translated: 2,
-      draft: 1,
+      missing: 1,
       scope: 'all-results',
     })
   })
 
   it('reports current-page scope when more results exist than were loaded', () => {
-    const stats = computeTranslationStats(
-      [{ ...mockTranslation, id: 1, status: 'DRAFT' }],
-      25,
-    )
+    const stats = computeTranslationStats([missing], 25)
     expect(stats.scope).toBe('current-page')
-    expect(stats.draft).toBe(1)
+    expect(stats.missing).toBe(1)
     expect(stats.translated).toBe(0)
-  })
-
-  it('returns the requested page of the in-memory dataset with page metadata', async () => {
-    vi.mocked(apiClient.apiRequest).mockRejectedValue(
-      new apiClient.ApiError('Not found', 404),
-    )
-    const first = await getAllTranslations({ page: 0, size: 3 })
-    const second = await getAllTranslations({ page: 1, size: 3 })
-    expect(first.items).toHaveLength(3)
-    expect(first.totalPages).toBe(Math.ceil(first.totalElements / 3))
-    expect(second.items[0].id).not.toBe(first.items[0].id)
-    const stats = computeTranslationStats(first.items, first.totalElements)
-    expect(stats.scope).toBe('current-page')
-    expect(stats.translated + stats.draft).toBe(3)
   })
 })

@@ -324,43 +324,93 @@ The deployment location supports management through the interactive map.
 
 ### 3.7 Translation Management
 
+Translations belong to an **artifact** and a **language**. The artifact record keeps the original-language `name` / `description`; a translation stores the translated `name` and `description` for one other language. There is at most one translation per `(artifact, language)`, so the admin API is an upsert keyed by that pair rather than CRUD by a translation ID.
+
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/admin/translations` | Retrieve translations |
-| `GET` | `/api/admin/translations/{translationId}` | Retrieve translation details |
-| `POST` | `/api/admin/translations` | Create a translation |
-| `PUT` | `/api/admin/translations/{translationId}` | Update a translation |
-| `DELETE` | `/api/admin/translations/{translationId}` | Delete a translation |
+| `GET` | `/api/admin/translations` | List translations, or the artifacts still missing one (paginated) |
+| `PUT` | `/api/admin/artifacts/{artifactId}/translations/{language}` | Create or replace the translation of an artifact in a language (idempotent upsert) |
+| `DELETE` | `/api/admin/artifacts/{artifactId}/translations/{language}` | Delete one translation |
 
-List filters: `q`, `language` (`vi`, `en`), `contentType` (`SITE`, `ARTIFACT`), `status` (`DRAFT`, `PUBLISHED`).
+> Replaces the Sprint 1 draft (`POST /api/admin/translations`, `GET|PUT|DELETE /api/admin/translations/{translationId}`, `contentType` `SITE`/`ARTIFACT`, `status` `DRAFT`/`PUBLISHED`). Heritage-site translations and a draft/published workflow are not part of this iteration: a stored translation is served to visitors immediately.
 
-`POST` / `PUT` request:
+**Language** is a language tag such as `vi`, `en` or `zh-cn`: 2–3 letters optionally followed by `-` subtags, at most 16 characters. Input is trimmed and lower-cased, and `_` is accepted as a separator (`vi_VN` → `vi-vn`). A malformed tag returns `400`.
 
-```json
-{
-  "contentType": "SITE",
-  "contentId": 1,
-  "language": "vi",
-  "title": "Hoàng thành Huế",
-  "description": "Hoàng thành Huế là một di tích lịch sử và văn hóa tại Huế, Việt Nam.",
-  "status": "PUBLISHED"
-}
-```
+List filters: `artifactId`, `language`, `q` (case-insensitive match on the translated name or the artifact name), `missing`, `page` (from 0), `size` (1–100, default 10).
 
-Response (`201 Created` for `POST`, `200 OK` for `PUT`):
+- `missing=false` (default): existing translations, newest `updatedAt` first.
+- `missing=true`: the artifacts that have **no** translation in `language` (`language` is then required, otherwise `400`), ordered by artifact name. Each row has `id`, `name`, `description` and `updatedAt` set to `null`.
+
+List response `200 OK`:
 
 ```json
 {
-  "id": 1,
-  "contentType": "SITE",
-  "contentId": 1,
-  "language": "vi",
-  "title": "Hoàng thành Huế",
-  "description": "Hoàng thành Huế là một di tích lịch sử và văn hóa tại Huế, Việt Nam.",
-  "status": "PUBLISHED",
-  "updatedAt": "2025-05-10T10:42:00"
+  "success": true,
+  "message": "Translations retrieved successfully",
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "artifactId": 10,
+        "artifactName": "Imperial Throne",
+        "language": "vi",
+        "name": "Ngai vàng",
+        "description": "Ngai vàng của các vị hoàng đế triều Nguyễn.",
+        "updatedAt": "2026-12-08T10:42:00.123456Z"
+      }
+    ],
+    "page": 0,
+    "size": 10,
+    "totalElements": 1,
+    "totalPages": 1
+  }
 }
 ```
+
+Row of the `missing=true` view:
+
+```json
+{
+  "id": null,
+  "artifactId": 11,
+  "artifactName": "Bronze Urn",
+  "language": "vi",
+  "name": null,
+  "description": null,
+  "updatedAt": null
+}
+```
+
+`PUT` request (`language` comes from the path):
+
+```json
+{
+  "name": "Ngai vàng",
+  "description": "Ngai vàng của các vị hoàng đế triều Nguyễn."
+}
+```
+
+| Field | Rules |
+|---|---|
+| `name` | required, not blank, at most 255 characters (trimmed) |
+| `description` | optional; blank is stored as `null` |
+
+`PUT` response `200 OK` (always `200`, whether the row was created or replaced): the envelope with the row shown above in `data` and `"message": "Translation saved successfully"`.
+
+`PUT` is idempotent: repeating the same request leaves exactly one row with the same `id` and content, and `updatedAt` only changes when `name` or `description` actually changes.
+
+`DELETE` response `200 OK`: `{ "success": true, "message": "Translation deleted successfully" }`.
+
+| Status | When |
+|---|---|
+| `400` | malformed `language`, blank/missing/too long `name`, invalid `page` / `size` / `artifactId`, `missing=true` without `language` |
+| `401` / `403` | missing token / not `ADMIN` |
+| `404` | unknown `artifactId`; `DELETE` of a translation that does not exist |
+| `409` | two first-time `PUT`s for the same `(artifact, language)` raced; the loser is told to retry |
+
+Deleting an artifact deletes its translations (`ON DELETE CASCADE`); translations never block artifact deletion.
+
+**Public read.** `GET /api/artifacts/{artifactId}?lang={language}` returns the translated `name` (and `description`, when the translation has one; otherwise the original description is kept) together with `"language": "<tag>"`. When no translation exists for `lang`, or `lang` is omitted or empty, the response is the original-language artifact, unchanged and without the `language` field. A malformed `lang` returns `400`. The list endpoint `GET /api/artifacts` is not localized.
 
 ### 3.8 Feedback Management
 
@@ -476,7 +526,7 @@ Content-Disposition: attachment; filename="statistical-report-2025-05-01_2025-05
 - **Multimedia** requires create/upload, read, update and delete operations.
 - **iBeacon** requires registration, configuration, assignment and management.
 - **Beacon Deployment Location** is managed as part of beacon deployment rather than as a standalone CRUD entity.
-- **Translation** requires CRUD operations for multilingual content.
+- **Translation** is maintained per artifact and language through upsert (`PUT`) and `DELETE`, plus a paginated list that can also show the artifacts still missing a language.
 - **Feedback** is created by Visitors and managed/moderated by the Administrator.
 - **Analytics** is a read-only reporting operation.
 - **Reports** provide a read-only overview and an export operation rather than standard CRUD.
