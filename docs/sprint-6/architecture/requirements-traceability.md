@@ -34,7 +34,7 @@ remains pending (see [release-readiness.md](../release-readiness.md)).
 | FR-V07 | Continue viewing artifact information after leaving beacon coverage | **IMPLEMENTED** | Content is loaded by artifact ID and is independent of the beacon lifecycle; beacon banner dismissal/exit does not clear the artifact screen |
 | FR-V08 | Visitor can save favorite artifacts | **PLACEHOLDER** | `mobile/src/app/favorite.tsx` uses `MOCK_FAVORITES`; no backend table or endpoint |
 | FR-V09 | Visitor can review visit history | **PLACEHOLDER** | `favorite.tsx` uses `MOCK_VISIT_HISTORY`; interaction history is stored server-side but there is no visitor-facing history endpoint/UI |
-| FR-V10 | Visitor can rate artifacts and submit feedback | **PLACEHOLDER** | `mobile/src/app/feedback.tsx` only shows a local `alert()`; no feedback table, API or moderation flow |
+| FR-V10 | Visitor can rate artifacts and submit feedback | **PARTIAL** | Backend `feedback` schema (`V6__feedback.sql`) and `Feedback` domain exist; `mobile/src/app/feedback.tsx` still shows a local `alert()` without public visitor submission endpoint |
 
 ## 3. Administrator functional requirements
 
@@ -46,7 +46,7 @@ remains pending (see [release-readiness.md](../release-readiness.md)).
 | FR-A04 | Register, configure and assign iBeacon devices | **IMPLEMENTED** | `BeaconsPage`; `/api/admin/beacons` CRUD; UUID/major/minor identity; artifact mapping; `BeaconServiceTest`, `BeaconResolutionIntegrityIT` |
 | FR-A05 | Manage beacon deployment locations on an interactive map | **NOT IMPLEMENTED** | No map UI or location fields for beacons; `navigation.ts` has no beacon-map page |
 | FR-A06 | Manage supported languages and content translations | **PLACEHOLDER** | `/translations` route renders `PlaceholderPage`; no language/translation domain |
-| FR-A07 | Moderate visitor feedback and reviews | **PLACEHOLDER** | `/feedback` route renders `PlaceholderPage`; no feedback domain |
+| FR-A07 | Moderate visitor feedback and reviews | **IMPLEMENTED** | `AdminFeedbackController`, `FeedbackService`, `FeedbackRepository`, Flyway `V6__feedback.sql`, `feedbackService.ts`, `FeedbackPage.tsx`; `FeedbackControllerTest`, `FeedbackServiceTest`, `FeedbackPostgresIT`, `feedbackService.test.ts`, `FeedbackPage.test.tsx` |
 | FR-A08 | Dashboard for interactions, popularity, frequency and language | **PARTIAL** | `/dashboard` shows totals, unique visitors, type breakdown and top 10 via `/api/analytics/interactions/summary`; timeseries/language endpoints exist but are not rendered; no feedback metrics |
 | FR-A09 | Export statistical reports to PDF or Excel | **PARTIAL** | Browser-side CSV export of the summary (`analyticsCsv.ts`); no PDF/Excel, no server report job |
 

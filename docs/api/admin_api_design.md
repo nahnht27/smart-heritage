@@ -366,31 +366,44 @@ Response (`201 Created` for `POST`, `200 OK` for `PUT`):
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/admin/feedback` | Retrieve visitor feedback and reviews |
-| `GET` | `/api/admin/feedback/{feedbackId}` | Retrieve feedback details |
-| `PUT` | `/api/admin/feedback/{feedbackId}/moderate` | Moderate visitor feedback |
+| `GET` | `/api/admin/feedback` | Retrieve visitor feedback and reviews (paginated) |
+| `GET` | `/api/admin/feedback/{id}` | Retrieve feedback details |
+| `PATCH` | `/api/admin/feedback/{id}/status` | Moderate visitor feedback status |
+| `DELETE` | `/api/admin/feedback/{id}` | Delete visitor feedback |
 
-List filters: `q`, `status` (`PENDING`, `APPROVED`, `REJECTED`).
+List filters: `status` (`PENDING`, `APPROVED`, `HIDDEN`), `artifactId`, `rating` (`1`–`5`), `page`, `size`.
 
 Feedback creation is performed by the Visitor side, while the Administrator is responsible for moderation.
 
-Moderation request:
+Moderation request (`PATCH /api/admin/feedback/{id}/status`):
 
 ```json
 {
-  "action": "APPROVE"
+  "status": "APPROVED"
 }
 ```
 
-`action`: `APPROVE`, `REJECT`.
+`status`: `PENDING`, `APPROVED`, `HIDDEN`.
 
 Moderation response `200 OK`:
 
 ```json
 {
-  "id": 1,
-  "status": "APPROVED",
-  "moderatedAt": "2025-05-10T10:42:00"
+  "success": true,
+  "message": "Feedback status updated successfully",
+  "data": {
+    "id": 1,
+    "artifactId": 1,
+    "artifactName": "Royal Throne",
+    "visitorId": "11111111-1111-4111-8111-111111111111",
+    "rating": 5,
+    "comment": "Great historical information",
+    "language": "en",
+    "status": "APPROVED",
+    "createdAt": "2026-12-01T10:00:00Z",
+    "moderatedAt": "2026-12-07T10:42:00Z",
+    "moderatedBy": "admin"
+  }
 }
 ```
 
