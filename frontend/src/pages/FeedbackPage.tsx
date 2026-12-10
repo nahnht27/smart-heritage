@@ -41,7 +41,6 @@ export default function FeedbackPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [isDemo, setIsDemo] = useState(false)
 
   // Filters
   const [search, setSearch] = useState('')
@@ -86,14 +85,12 @@ export default function FeedbackPage() {
 
         if (!cancelled) {
           setItems(result.items)
-          setIsDemo(result.isDemo)
           setTotalElements(result.totalElements)
           setTotalPages(Math.max(1, result.totalPages))
         }
       } catch (err) {
         if (!cancelled) {
           setItems([])
-          setIsDemo(false)
           setTotalElements(0)
           setTotalPages(1)
           setError(
@@ -180,13 +177,6 @@ export default function FeedbackPage() {
   }
 
   // Form modal handlers
-  function openCreateModal() {
-    setEditingItem(null)
-    setFormData(emptyFormData)
-    setFormError('')
-    setShowFormModal(true)
-  }
-
   function openEditModal(item: FeedbackItem) {
     setEditingItem(item)
     setFormData({
@@ -285,22 +275,9 @@ export default function FeedbackPage() {
           <h1 className="feedback-title">Feedback / Content Management</h1>
           <p className="feedback-subtitle">Manage user feedback and website content</p>
         </div>
-        <button
-          type="button"
-          className="feedback-primary-button"
-          onClick={openCreateModal}
-        >
-          <span>+ Add Content</span>
-        </button>
       </header>
 
       {/* Alerts */}
-      {isDemo && (
-        <div className="feedback-alert feedback-alert--demo" role="status" data-testid="demo-mode-notice">
-          <span>Demo mode — backend endpoint is not implemented. Changes are temporary and reset when the application reloads.</span>
-        </div>
-      )}
-
       {message && (
         <div className="feedback-alert feedback-alert--success" role="status">
           <span>{message}</span>
@@ -392,7 +369,7 @@ export default function FeedbackPage() {
             <option value="ALL">Status: All</option>
             <option value="PENDING">Pending</option>
             <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
+            <option value="HIDDEN">Hidden</option>
             <option value="PUBLISHED">Published</option>
             <option value="DRAFT">Draft</option>
           </select>
@@ -474,7 +451,7 @@ export default function FeedbackPage() {
                             ? 'feedback-status-badge--pending'
                             : item.status === 'APPROVED' || item.status === 'PUBLISHED'
                             ? 'feedback-status-badge--approved'
-                            : item.status === 'REJECTED'
+                            : item.status === 'HIDDEN' || item.status === 'REJECTED'
                             ? 'feedback-status-badge--rejected'
                             : 'feedback-status-badge--draft'
                         }`}
@@ -654,7 +631,7 @@ export default function FeedbackPage() {
                         ? 'feedback-status-badge--pending'
                         : viewingItem.status === 'APPROVED' || viewingItem.status === 'PUBLISHED'
                         ? 'feedback-status-badge--approved'
-                        : viewingItem.status === 'REJECTED'
+                        : viewingItem.status === 'HIDDEN' || viewingItem.status === 'REJECTED'
                         ? 'feedback-status-badge--rejected'
                         : 'feedback-status-badge--draft'
                     }`}
@@ -806,7 +783,7 @@ export default function FeedbackPage() {
                         <>
                           <option value="PENDING">Pending</option>
                           <option value="APPROVED">Approved</option>
-                          <option value="REJECTED">Rejected</option>
+                          <option value="HIDDEN">Hidden</option>
                         </>
                       )}
                     </select>

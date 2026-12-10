@@ -86,8 +86,10 @@ public class GlobalExceptionHandler {
                 "uk_visitor_interaction_event_id");
         boolean isDuplicateBeacon = normalizedMessage.contains(
                 "uk_beacon_identity");
+        boolean isDuplicateTranslation = normalizedMessage.contains(
+                "uk_artifact_translation_artifact_language");
 
-        if (!isDuplicateEvent && !isDuplicateBeacon) {
+        if (!isDuplicateEvent && !isDuplicateBeacon && !isDuplicateTranslation) {
             log.error(
                     "Unhandled data integrity violation on {}",
                     request.getRequestURI(),
@@ -98,9 +100,15 @@ public class GlobalExceptionHandler {
                             request.getRequestURI()));
         }
 
-        String userMessage = isDuplicateEvent
-                ? "The submitted eventId has already been recorded."
-                : "A beacon with the same UUID, major and minor already exists.";
+        String userMessage;
+        if (isDuplicateEvent) {
+            userMessage = "The submitted eventId has already been recorded.";
+        } else if (isDuplicateTranslation) {
+            userMessage = "This artifact already has a translation for that language "
+                    + "(saved concurrently). Please retry the request.";
+        } else {
+            userMessage = "A beacon with the same UUID, major and minor already exists.";
+        }
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
                 userMessage, request.getRequestURI()));
