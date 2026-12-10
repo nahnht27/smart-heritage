@@ -80,7 +80,6 @@ export async function getAllFeedback(
   items: FeedbackItem[]
   totalElements: number
   totalPages: number
-  isDemo: boolean
 }> {
   const queryParams = new URLSearchParams()
   if (params?.q?.trim()) queryParams.set('q', params.q.trim())
@@ -116,7 +115,6 @@ export async function getAllFeedback(
       items,
       totalElements: items.length,
       totalPages: 1,
-      isDemo: false,
     }
   }
 
@@ -125,7 +123,6 @@ export async function getAllFeedback(
       items: data.content.map(mapFeedbackRecord),
       totalElements: data.totalElements,
       totalPages: data.totalPages,
-      isDemo: false,
     }
   }
 

@@ -90,7 +90,6 @@ describe('feedbackService', () => {
     })
     expect(result.totalElements).toBe(1)
     expect(result.totalPages).toBe(1)
-    expect(result.isDemo).toBe(false)
   })
 
   it('propagates ApiError instead of falling back to mock data', async () => {
