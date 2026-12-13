@@ -60,6 +60,7 @@ export default function HomeScreen() {
         isLoading={account.isLoading}
         onLogout={handleLogout}
         onSignIn={() => router.replace('/')}
+        onOpenProfile={() => router.push('/profile')}
       />
     </ScrollView>
   );

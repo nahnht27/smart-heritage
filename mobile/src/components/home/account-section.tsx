@@ -8,9 +8,16 @@ interface AccountSectionProps {
   isLoading: boolean;
   onLogout: () => void;
   onSignIn: () => void;
+  onOpenProfile: () => void;
 }
 
-export function AccountSection({ user, isLoading, onLogout, onSignIn }: AccountSectionProps) {
+export function AccountSection({
+  user,
+  isLoading,
+  onLogout,
+  onSignIn,
+  onOpenProfile,
+}: AccountSectionProps) {
   return (
     <View style={styles.section}>
       {isLoading ? (
@@ -18,6 +25,7 @@ export function AccountSection({ user, isLoading, onLogout, onSignIn }: AccountS
       ) : user ? (
         <View style={styles.row}>
           <Text style={styles.greeting}>Xin chào, {user.username}</Text>
+          <AppButton label="Hồ sơ" onPress={onOpenProfile} variant="outline" size="compact" />
           <AppButton label="Đăng xuất" onPress={onLogout} variant="subtle" size="compact" />
         </View>
       ) : (
