@@ -1,0 +1,21 @@
+/** Brand colours shared by the visitor screens. */
+export const palette = {
+  amber: '#D97706',
+  amberSoft: '#FEF3C7',
+  navy: '#0F172A',
+  slate900: '#0F172A',
+  slate800: '#1E293B',
+  slate700: '#334155',
+  slate600: '#475569',
+  slate500: '#64748B',
+  slate400: '#94A3B8',
+  slate300: '#CBD5E1',
+  slate200: '#E2E8F0',
+  slate100: '#F1F5F9',
+  slate50: '#F8FAFC',
+  white: '#FFFFFF',
+  red: '#B91C1C',
+  redBright: '#EF4444',
+  redSoft: '#FEE2E2',
+  blue: '#2563EB',
+} as const;

@@ -1,588 +1,72 @@
-import React, { useState, useEffect, useSyncExternalStore } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-} from 'react-native';
+import React from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { heritageApi, type HeritageSite, type Artifact } from '../services/heritageApi';
-import { apiClient } from '../services/api';
-import { authStorage } from '../services/authStorage';
-import { RemoteImage } from '../components/remote-image';
+import { ArtifactCard } from '../components/artifact/artifact-card';
 import { BeaconDiscoveryPanel } from '../components/beacon-discovery-panel';
+import { AccountSection } from '../components/home/account-section';
+import { QuickNavGrid } from '../components/home/quick-nav-grid';
+import { SiteHero } from '../components/home/site-hero';
 import { OfflinePanel } from '../components/offline-panel';
-import {
-  getOfflinePack,
-  subscribeToOfflinePack,
-} from '../services/offline/store';
+import { SectionHeader } from '../components/ui/section-header';
+import { palette } from '../constants/palette';
+import { useCurrentUser } from '../hooks/use-current-user';
+import { useHomeContent } from '../hooks/use-home-content';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const content = useHomeContent();
+  const account = useCurrentUser();
 
-  // Auth state (populated from backend M1: GET /api/users/me)
-  const [user, setUser] = useState<{
-    userId: number;
-    username: string;
-    email: string;
-    role: string;
-    preferredLanguageId: number | null;
-  } | null>(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
-
-  // Content data states (real API)
-  const [sites, setSites] = useState<HeritageSite[]>([]);
-  const [featuredArtifacts, setFeaturedArtifacts] = useState<Artifact[]>([]);
-  const [isLoadingData, setIsLoadingData] = useState(true);
-  const [dataError, setDataError] = useState<string | null>(null);
-  const [contentRefreshKey, setContentRefreshKey] = useState(0);
-
-  const site = sites[0] ?? null;
-  // Reload the content when the offline pack is downloaded or removed.
-  const offlinePack = useSyncExternalStore(
-    subscribeToOfflinePack,
-    getOfflinePack,
-    getOfflinePack,
-  );
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadContent = async () => {
-      setIsLoadingData(true);
-      setDataError(null);
-      try {
-        const sitesResult = await heritageApi.getHeritageSites();
-        if (!mounted) return;
-        if (!sitesResult.ok || !sitesResult.data) {
-          setDataError(sitesResult.error || 'Không tải được danh sách di sản');
-          setIsLoadingData(false);
-          return;
-        }
-        setSites(sitesResult.data);
-
-        const firstSite = sitesResult.data[0];
-        if (firstSite) {
-          const artifactsResult = await heritageApi.getArtifactsWithThumbnailsBySite(
-            firstSite.id,
-            3,
-          );
-          if (!mounted) return;
-          if (artifactsResult.ok && artifactsResult.data) {
-            // Backend không cung cấp trường isFeatured, nên hiển thị một tập con xác định
-            // từ dữ liệu thật thay vì giả dough dữ liệu featured.
-            setFeaturedArtifacts(artifactsResult.data);
-          }
-        }
-      } catch {
-        if (mounted) {
-          setDataError('Lỗi kết nối mạng. Vui lòng thử lại.');
-        }
-      } finally {
-        if (mounted) setIsLoadingData(false);
-      }
-    };
-
-    loadContent();
-    return () => {
-      mounted = false;
-    };
-  }, [contentRefreshKey, offlinePack]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadProfile = async () => {
-      const token = await authStorage.getToken();
-      if (!token) {
-        setUser(null);
-        return;
-      }
-
-      setIsLoadingProfile(true);
-      try {
-        const result = await apiClient.get<{
-          userId: number;
-          username: string;
-          email: string;
-          role: string;
-          preferredLanguageId: number | null;
-        }>('/users/me', {
-          token,
-        });
-
-        if (mounted && result.ok && result.data) {
-          setUser(result.data);
-        } else if (mounted) {
-          // Only a rejected token is discarded. Being offline must not sign
-          // the visitor out.
-          if (result.status === 401) {
-            await authStorage.clearToken();
-          }
-          setUser(null);
-        }
-      } catch {
-        if (mounted) {
-          setUser(null);
-        }
-      } finally {
-        if (mounted) {
-          setIsLoadingProfile(false);
-        }
-      }
-    };
-
-    loadProfile();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const handleRetryContent = () => {
-    setContentRefreshKey((prev) => prev + 1);
-  };
+  const openArtifact = (id: number, name?: string) =>
+    router.push({
+      pathname: '/artifact_detail',
+      params: name ? { id: String(id), name } : { id: String(id) },
+    });
 
   const handleLogout = async () => {
-    await authStorage.clearToken();
-    setUser(null);
+    await account.logout();
     router.replace('/');
   };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-      {/* 1. Heritage Site Landing Banner */}
-      <View style={styles.heroCard}>
-        {isLoadingData ? (
-          <View style={styles.emptyBanner} testID="loading-container">
-            <ActivityIndicator size="large" color="#D97706" />
-            <Text style={styles.emptyText}>Đang tải nội dung...</Text>
-          </View>
-        ) : dataError ? (
-          <View style={styles.emptyBanner}>
-            <Text style={styles.heroErrorText}>{dataError}</Text>
-            <TouchableOpacity
-              style={styles.heroRetryButton}
-              onPress={handleRetryContent}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.heroRetryButtonText}>Thử lại</Text>
-            </TouchableOpacity>
-          </View>
-        ) : !site ? (
-          <View style={styles.emptyBanner}>
-            <Text style={styles.emptyText}>Chưa có dữ liệu di sản</Text>
-          </View>
-        ) : (
-              <>
-                <View style={styles.heroImage} />
-                <View style={styles.heroOverlay}>
-                  <View style={styles.siteBadge}>
-                    <Text style={styles.siteBadgeText}>Khu Di tích Lịch sử</Text>
-                  </View>
-                  <Text style={styles.siteName}>{site.name}</Text>
-                  <Text style={styles.siteTagline}>{site.description || ''}</Text>
+      <SiteHero
+        site={content.site}
+        isLoading={content.isLoading}
+        error={content.error}
+        onRetry={content.retry}
+      />
 
-                  <View style={styles.siteInfoRow}>
-                    <Text style={styles.siteInfoItem}>📍 {site.address}</Text>
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
+      <BeaconDiscoveryPanel onOpenArtifact={(artifactId) => openArtifact(artifactId)} />
+      <OfflinePanel />
 
-          <BeaconDiscoveryPanel
-            onOpenArtifact={(artifactId) =>
-              router.push({
-                pathname: '/artifact_detail',
-                params: { id: String(artifactId) },
-              })
-            }
-          />
+      <SectionHeader title="Khám phá Di sản" subtitle="Các tính năng chính dành cho du khách" />
+      <QuickNavGrid onNavigate={(href) => router.push(href)} />
 
-          <OfflinePanel />
-
-      {/* 3. Quick Navigation Features Grid */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Khám phá Di sản</Text>
-        <Text style={styles.sectionSubtitle}>Các tính năng chính dành cho du khách</Text>
-      </View>
-
-      <View style={styles.grid}>
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => router.push('/artifact_list')}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.cardIconBox, { backgroundColor: '#EFF6FF' }]}>
-            <Text style={styles.cardEmoji}>🏛️</Text>
-          </View>
-          <Text style={styles.cardTitle}>Hiện vật</Text>
-          <Text style={styles.cardDescription}>Tra cứu bảo vật & cổ vật</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => router.push('/map')}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.cardIconBox, { backgroundColor: '#FEF3C7' }]}>
-            <Text style={styles.cardEmoji}>🗺️</Text>
-          </View>
-          <Text style={styles.cardTitle}>Bản đồ số</Text>
-          <Text style={styles.cardDescription}>Định vị & sơ đồ gian trưng bày</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => router.push('/favorite')}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.cardIconBox, { backgroundColor: '#FDF2F8' }]}>
-            <Text style={styles.cardEmoji}>⭐</Text>
-          </View>
-          <Text style={styles.cardTitle}>Yêu thích & Lịch sử</Text>
-          <Text style={styles.cardDescription}>Mục đã lưu & dấu chân tham quan</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => router.push('/feedback')}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.cardIconBox, { backgroundColor: '#ECFDF5' }]}>
-            <Text style={styles.cardEmoji}>✍️</Text>
-          </View>
-          <Text style={styles.cardTitle}>Đánh giá & Góp ý</Text>
-          <Text style={styles.cardDescription}>Gửi cảm nhận chuyến tham quan</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* 4. Featured Artifacts Section */}
-      <View style={styles.sectionHeaderWithBadge}>
-        <View>
-          <Text style={styles.sectionTitle}>Bảo vật Tiêu biểu</Text>
-          <Text style={styles.sectionSubtitle}>Hiện vật nổi bật không nên bỏ lỡ</Text>
-        </View>
-      </View>
-
+      <SectionHeader title="Bảo vật Tiêu biểu" subtitle="Hiện vật nổi bật không nên bỏ lỡ" />
       <View style={styles.featuredList}>
-        {featuredArtifacts.map((art) => (
-          <TouchableOpacity
-            key={art.id}
-            style={styles.artifactCard}
-            onPress={() =>
-              router.push({
-                pathname: '/artifact_detail',
-                params: { id: String(art.id), name: art.name },
-              })
-            }
-            activeOpacity={0.8}
-          >
-            <RemoteImage
-              uri={art.imageUrl}
-              style={styles.artifactImage}
-              accessibilityLabel={art.name}
-            />
-            <View style={styles.artifactContent}>
-              <View style={styles.artifactTagRow}>
-                <Text style={styles.artifactCategoryBadge}>{art.siteName || 'Di sản'}</Text>
-              </View>
-              <Text style={styles.artifactName}>{art.name}</Text>
-              <Text style={styles.artifactDescription} numberOfLines={2}>
-                {art.description}
-              </Text>
-              <Text style={styles.viewDetailLink}>Xem thông tin chi tiết →</Text>
-            </View>
-          </TouchableOpacity>
+        {content.featuredArtifacts.map((artifact) => (
+          <ArtifactCard
+            key={artifact.id}
+            artifact={artifact}
+            variant="featured"
+            onPress={() => openArtifact(artifact.id, artifact.name)}
+          />
         ))}
       </View>
 
-      {/* 5. User Account / Logout Action */}
-      <View style={styles.accountSection}>
-        {isLoadingProfile ? (
-          <ActivityIndicator style={styles.loadingIndicator} />
-        ) : user ? (
-          <View style={styles.authAccountRow}>
-            <Text style={styles.accountGreeting}>
-              Xin chào, {user.username}
-            </Text>
-            <TouchableOpacity
-              style={styles.logoutButton}
-              onPress={handleLogout}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.logoutButtonText}>Đăng xuất</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={() => router.replace('/')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.logoutButtonText}>← Đăng nhập / Đổi tài khoản</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <AccountSection
+        user={account.user}
+        isLoading={account.isLoading}
+        onLogout={handleLogout}
+        onSignIn={() => router.replace('/')}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
-  heroCard: {
-    height: 220,
-    backgroundColor: '#0F172A',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  emptyBanner: {
-    height: 220,
-    backgroundColor: '#0F172A',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    color: '#CBD5E1',
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 10,
-  },
-  heroErrorText: {
-    color: '#FCA5A5',
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 12,
-    paddingHorizontal: 24,
-    textAlign: 'center',
-  },
-  heroRetryButton: {
-    backgroundColor: '#D97706',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  heroRetryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  heroImage: {
-    width: '100%',
-    height: '100%',
-    opacity: 0.5,
-  },
-  heroOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 16,
-  },
-  siteBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#D97706',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginBottom: 6,
-  },
-  siteBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  siteName: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  siteTagline: {
-    fontSize: 13,
-    color: '#E2E8F0',
-    marginBottom: 8,
-  },
-  siteInfoRow: {
-    flexDirection: 'column',
-    gap: 4,
-  },
-  siteInfoItem: {
-    fontSize: 11,
-    color: '#CBD5E1',
-  },
-  sectionHeader: {
-    paddingHorizontal: 16,
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  sectionHeaderWithBadge: {
-    paddingHorizontal: 16,
-    marginTop: 20,
-    marginBottom: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#1E293B',
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  mockBadge: {
-    backgroundColor: '#E2E8F0',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  mockBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  grid: {
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  card: {
-    width: '48%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  cardIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  cardEmoji: {
-    fontSize: 22,
-  },
-  cardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  cardDescription: {
-    fontSize: 11,
-    color: '#64748B',
-    lineHeight: 15,
-  },
-  featuredList: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  artifactCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  artifactImage: {
-    width: '100%',
-    height: 140,
-    backgroundColor: '#E2E8F0',
-  },
-  artifactContent: {
-    padding: 14,
-  },
-  artifactTagRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  artifactCategoryBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#D97706',
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  artifactEra: {
-    fontSize: 11,
-    color: '#64748B',
-  },
-  artifactName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  artifactDescription: {
-    fontSize: 12,
-    color: '#475569',
-    lineHeight: 17,
-    marginBottom: 8,
-  },
-  viewDetailLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
-  },
-  accountSection: {
-    marginTop: 28,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  authAccountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  accountGreeting: {
-    fontSize: 13,
-    color: '#1E293B',
-    fontWeight: '600',
-  },
-  loadingIndicator: {
-    marginTop: 8,
-  },
-  logoutButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
-  },
-  logoutButtonText: {
-    fontSize: 13,
-    color: '#475569',
-    fontWeight: '600',
-  },
+  container: { flex: 1, backgroundColor: palette.slate50 },
+  scrollContent: { paddingBottom: 40 },
+  featuredList: { paddingHorizontal: 16, gap: 12 },
 });

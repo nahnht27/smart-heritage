@@ -66,6 +66,9 @@ jest.mock('../../services/beacon/beaconApi', () => ({
   beaconApi: { resolve: (identity: unknown) => mockResolve(identity) },
 }));
 
+jest.mock('../../services/visitorHistoryStorage', () => ({
+  visitorHistoryStorage: { recordVisit: jest.fn(async () => undefined) },
+}));
 jest.mock('../../services/interactionApi', () => ({
   interactionApi: { recordInteraction: (input: unknown) => mockRecordInteraction(input) },
 }));

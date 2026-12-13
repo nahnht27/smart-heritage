@@ -93,12 +93,16 @@ mobile/
     │   ├── map.tsx           # Bản đồ số khu di sản
     │   ├── favorite.tsx      # Hiện vật yêu thích & Lịch sử tham quan
     │   └── feedback.tsx      # Đánh giá & Góp ý
+    ├── components/           # UI theo tính năng: auth/, home/, artifact/, feedback/, map/, ui/ (button, state views)
+    ├── hooks/                # Logic của từng màn hình (use-auth-form, use-home-content, use-artifact-detail, ...)
     ├── services/
     │   ├── api.ts            # Reusable API Client module (fetch wrapper, timeout, auth)
     │   ├── beacon/           # iBeacon parsing, trigger state machine, native wrapper, API
-    │   └── mockData.ts       # Dữ liệu mẫu (tách biệt rõ ràng với API thật)
-    ├── components/           # Các component UI tái sử dụng
-    └── constants/            # Định nghĩa theme, màu sắc
+    │   ├── offline/          # Gói nội dung offline, hàng đợi tương tác
+    │   ├── visitorHistoryStorage.ts # Yêu thích & lịch sử tham quan (lưu trên thiết bị)
+    │   └── feedbackStorage.ts       # Đánh giá & góp ý (lưu trên thiết bị)
+    ├── utils/                # Hàm thuần: validate form, URL bản đồ, định dạng ngày
+    └── constants/palette.ts  # Bảng màu dùng chung
 ```
 
 ---
@@ -127,11 +131,11 @@ mobile/
 - `GET /api/users/me` — Lấy profile (cần Bearer token).
 - `PUT /api/users/me` — Cập nhật profile (cần Bearer token).
 
-### Chức năng vẫn dùng Mock Data (chưa có API backend trong M1)
-- Danh sách / Chi tiết hiện vật (`artifact_list`, `artifact_detail`).
-- Yêu thích & Lịch sử tham quan (`favorite`).
-- Đánh giá & Góp ý (`feedback`) — chỉ hiển thị UI, chưa gọi API.
-- Tất cả dữ liệu mẫu tập trung trong `src/services/mockData.ts`, rõ ràng tách biệt với API thật.
+### Chức năng lưu trên thiết bị (chưa có API backend cho mobile)
+- Yêu thích & Lịch sử tham quan (`favorite`): lưu bằng AsyncStorage; lịch sử ghi khi mở hiện vật hoặc nhận beacon.
+- Đánh giá & Góp ý (`feedback`): lưu trên thiết bị, **chưa gửi về máy chủ**.
+- Bản đồ (`map`): danh sách khu di sản từ API, mở Google Maps để chỉ đường (cần mạng); chưa có bản đồ trong app.
+- Không còn dữ liệu giả (mock) trong ứng dụng.
 
 ### iBeacon / BLE (Wave 4)
 - Foreground discovery đã được tích hợp qua `react-native-beacon-kit@0.12.0` và `react-native-permissions@5.6.3`.
@@ -161,8 +165,7 @@ mobile/
     ├── services/
     │   ├── api.ts            # Reusable API Client (fetch wrapper, timeout, auth header)
     │   ├── authStorage.ts    # Lưu JWT access token (AsyncStorage)
-    │   ├── beacon/           # iBeacon parsing, trigger, native wrapper, resolve API
-    │   └── mockData.ts       # Dữ liệu mẫu (tách biệt rõ ràng với API thật)
+    │   └── beacon/           # iBeacon parsing, trigger, native wrapper, resolve API
 ```
 
 ---

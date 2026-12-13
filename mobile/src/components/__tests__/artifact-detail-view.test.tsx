@@ -42,6 +42,13 @@ jest.mock('../../services/visitorStorage', () => ({
     getVisitorId: jest.fn(async () => '11111111-1111-4111-8111-111111111111'),
   },
 }));
+jest.mock('../../services/visitorHistoryStorage', () => ({
+  visitorHistoryStorage: {
+    recordVisit: jest.fn(async () => undefined),
+    isFavorite: jest.fn(async () => false),
+    toggleFavorite: jest.fn(async () => true),
+  },
+}));
 jest.mock('../../services/heritageApi', () => ({
   heritageApi: { getArtifactById: jest.fn(), getArtifactMultimedia: jest.fn() },
   isUsableMediaUrl: () => false,
