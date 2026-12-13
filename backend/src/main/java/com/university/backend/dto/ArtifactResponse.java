@@ -1,5 +1,7 @@
 package com.university.backend.dto;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.university.backend.entity.Artifact;
+import com.university.backend.entity.ArtifactTranslation;
 
 public class ArtifactResponse {
 
@@ -8,6 +10,11 @@ public class ArtifactResponse {
     private String siteName;
     private String name;
     private String description;
+
+    // Only present when ?lang= matched a stored translation, so the default
+    // response (no lang, or no translation for that lang) keeps its old shape.
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String language;
 
     public ArtifactResponse() {
     }
@@ -33,6 +40,24 @@ public class ArtifactResponse {
                 artifact.getName(),
                 artifact.getDescription()
         );
+    }
+
+    /**
+     * Artifact with its translated name/description. A translation without a
+     * description keeps the original description rather than blanking it.
+     */
+    public static ArtifactResponse fromEntity(
+            Artifact artifact,
+            ArtifactTranslation translation) {
+        ArtifactResponse response = fromEntity(artifact);
+        response.setName(translation.getName());
+
+        String translatedDescription = translation.getDescription();
+        if (translatedDescription != null && !translatedDescription.isBlank()) {
+            response.setDescription(translatedDescription);
+        }
+        response.setLanguage(translation.getLanguage());
+        return response;
     }
 
     public Integer getArtifactId() {
@@ -73,5 +98,13 @@ public class ArtifactResponse {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(String language) {
+        this.language = language;
     }
 }

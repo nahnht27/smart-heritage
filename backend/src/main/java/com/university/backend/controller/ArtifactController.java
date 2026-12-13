@@ -7,6 +7,7 @@ import com.university.backend.dto.ArtifactResponse;
 import com.university.backend.dto.PageResponse;
 import com.university.backend.entity.Artifact;
 import com.university.backend.service.ArtifactService;
+import com.university.backend.service.TranslationService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -21,9 +22,13 @@ import java.util.List;
 public class ArtifactController {
 
     private final ArtifactService artifactService;
+    private final TranslationService translationService;
 
-    public ArtifactController(ArtifactService artifactService) {
+    public ArtifactController(
+            ArtifactService artifactService,
+            TranslationService translationService) {
         this.artifactService = artifactService;
+        this.translationService = translationService;
     }
 
     @GetMapping
@@ -74,14 +79,17 @@ public class ArtifactController {
 
     @GetMapping("/{artifactId}")
     public ResponseEntity<ApiResponse<ArtifactResponse>> getArtifactById(
-            @PathVariable Integer artifactId) {
+            @PathVariable Integer artifactId,
+            @RequestParam(required = false) String lang) {
 
         Artifact artifact = artifactService.getArtifactById(artifactId);
 
+        // Without lang this is the original response; with lang it is the
+        // translation when one exists, otherwise the original (fallback).
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "Artifact retrieved successfully",
-                        ArtifactResponse.fromEntity(artifact)));
+                        translationService.getLocalizedArtifact(artifact, lang)));
     }
 
     @PreAuthorize("hasRole('ADMIN')")

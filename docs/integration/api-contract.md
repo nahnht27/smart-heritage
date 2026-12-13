@@ -177,7 +177,7 @@ Phân quyền: POST/PUT/DELETE yêu cầu `hasRole('ADMIN')`. GET công khai.
 | Method | Endpoint | Request Body | Response | Mô tả |
 |--------|----------|--------------|----------|-------|
 | `GET` | `/api/artifacts?siteId={siteId}` | — | `ApiResponse<List<ArtifactResponse>>` (200) | Liệt kê hiện vật (lọc theo `siteId`) |
-| `GET` | `/api/artifacts/{artifactId}` | — | `ApiResponse<ArtifactResponse>` (200) | Chi tiết hiện vật |
+| `GET` | `/api/artifacts/{artifactId}?lang={language}` | — | `ApiResponse<ArtifactResponse>` (200) | Chi tiết hiện vật; `lang` (tùy chọn) trả bản dịch nếu có, xem 2.4.1 |
 | `POST` | `/api/artifacts` | `ArtifactRequest` | `ApiResponse<ArtifactResponse>` (201) | Tạo hiện vật (ADMIN) |
 | `PUT` | `/api/artifacts/{artifactId}` | `ArtifactRequest` | `ApiResponse<ArtifactResponse>` (200) | Cập nhật hiện vật (ADMIN) |
 | `DELETE` | `/api/artifacts/{artifactId}` | — | `ApiResponse<Void>` (200) | Xóa hiện vật (ADMIN) |
@@ -213,7 +213,7 @@ Pagination response sử dụng cùng cấu trúc `PageResponse` được mô t�
 | `name` | String | `@NotBlank`, `@Size(max=255)` |
 | `description` | String | Tùy chọn |
 
-**ArtifactResponse:** `artifactId`, `siteId`, `siteName`, `name`, `description`.
+**ArtifactResponse:** `artifactId`, `siteId`, `siteName`, `name`, `description` (+ `language` chỉ khi `?lang=` khớp một bản dịch, xem 2.4.1).
 
 Phân quyền: POST/PUT/DELETE yêu cầu `hasRole('ADMIN')`. GET công khai.
 
@@ -221,6 +221,38 @@ Phân quyền: POST/PUT/DELETE yêu cầu `hasRole('ADMIN')`. GET công khai.
 - Không thể xóa Artifact khi còn Multimedia, VisitorInteraction hoặc Beacon liên quan.
 - Nếu vi phạm ràng buộc dữ liệu, trả về `409 Conflict`.
 - Các bản ghi liên quan được giữ nguyên, không thực hiện cascade delete.
+
+Bản dịch (`artifact_translation`) là ngoại lệ của quy tắc trên: khi xóa Artifact, các bản dịch của nó bị xóa theo (`ON DELETE CASCADE`) và không chặn việc xóa.
+
+#### 2.4.1 Bản dịch hiện vật (S7-M4-02, FR-A03 / FR-A06)
+
+Mỗi hiện vật giữ nội dung gốc (`name`, `description`); bản dịch lưu `name` + `description` cho từng ngôn ngữ, duy nhất theo `(artifactId, language)`.
+
+**Public — `GET /api/artifacts/{artifactId}?lang={language}`**
+
+| Trường hợp | Kết quả |
+|---|---|
+| Không truyền `lang` (hoặc rỗng) | Giống hệt contract cũ: nội dung gốc, **không** có trường `language` |
+| Có bản dịch cho `lang` | `name` đã dịch; `description` đã dịch (nếu bản dịch có, nếu không giữ mô tả gốc); thêm trường `language` |
+| Không có bản dịch cho `lang` | Fallback: nội dung gốc, không có trường `language` |
+| `lang` sai định dạng (ví dụ `not a tag`) | `400 Bad Request` |
+| Hiện vật không tồn tại | `404 Not Found` |
+
+`lang` được trim, đổi về chữ thường, chấp nhận `_` thay cho `-` (`vi_VN` → `vi-vn`); khớp chính xác (không tự rút gọn `vi-vn` về `vi`). Chỉ endpoint chi tiết hỗ trợ `lang`; `GET /api/artifacts` (danh sách) và `/api/offline/**` chưa được bản địa hóa.
+
+**Admin — yêu cầu `ADMIN`** (chi tiết request/response: `docs/api/admin_api_design.md` mục 3.7)
+
+| Method | Endpoint | Request Body | Response | Mô tả |
+|--------|----------|--------------|----------|-------|
+| `GET` | `/api/admin/translations` | — | `ApiResponse<PageResponse<ArtifactTranslationResponse>>` (200) | Lọc `artifactId`, `language`, `q`, `missing`; phân trang `page`/`size` |
+| `PUT` | `/api/admin/artifacts/{artifactId}/translations/{language}` | `{ "name", "description" }` | `ApiResponse<ArtifactTranslationResponse>` (200) | Upsert idempotent (luôn 200) |
+| `DELETE` | `/api/admin/artifacts/{artifactId}/translations/{language}` | — | `ApiResponse<Void>` (200) | Xóa một bản dịch; `404` nếu không có |
+
+`missing=true` (bắt buộc kèm `language`) liệt kê các hiện vật **chưa** có bản dịch ngôn ngữ đó; các dòng này có `id`, `name`, `description`, `updatedAt` = `null`.
+
+**ArtifactTranslationResponse:** `id`, `artifactId`, `artifactName`, `language`, `name`, `description`, `updatedAt`.
+
+Mã lỗi: `400` (language/name/phân trang không hợp lệ), `401`, `403`, `404` (hiện vật hoặc bản dịch không tồn tại), `409` (hai lần `PUT` tạo mới đồng thời cho cùng cặp — bên thua được yêu cầu thử lại).
 
 ---
 

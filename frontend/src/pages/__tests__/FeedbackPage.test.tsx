@@ -48,7 +48,6 @@ describe('FeedbackPage — Admin Feedback & Content Management', () => {
       items: mockItems,
       totalElements: 2,
       totalPages: 1,
-      isDemo: false,
     })
   })
 
@@ -118,67 +117,7 @@ describe('FeedbackPage — Admin Feedback & Content Management', () => {
     expect(screen.getByText('The audio guide was very informative.')).toBeInTheDocument()
   })
 
-  it('opens add content modal and submits new content', async () => {
-    vi.mocked(feedbackService.createFeedbackItem).mockResolvedValueOnce({
-      id: 3,
-      code: 'C003',
-      type: 'CONTENT',
-      title: 'Museum Visiting Hours',
-      content: 'Open from 8 AM to 5 PM daily.',
-      user: 'Admin',
-      date: '2025-05-11',
-      status: 'PUBLISHED',
-    })
-
-    render(<FeedbackPage />)
-
-    const addBtn = screen.getByRole('button', { name: /\+ Add Content/i })
-    await userEvent.click(addBtn)
-
-    expect(
-      screen.getByRole('heading', {
-        name: 'Add Content / Announcement',
-        level: 2,
-      }),
-    ).toBeInTheDocument()
-
-    const titleInput = screen.getByPlaceholderText('Enter title or topic')
-    await userEvent.type(titleInput, 'Museum Visiting Hours')
-
-    const saveBtn = screen.getByRole('button', { name: 'Create Item' })
-    await userEvent.click(saveBtn)
-
-    await waitFor(() => {
-      expect(feedbackService.createFeedbackItem).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'Museum Visiting Hours',
-        }),
-      )
-    })
-  })
-
-  it('shows no demo notice when real API data is used', async () => {
-    render(<FeedbackPage />)
-    await waitFor(() => expect(vi.mocked(feedbackService.getAllFeedback)).toHaveBeenCalled())
-    await waitFor(() => expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument())
-    expect(screen.queryByTestId('demo-mode-notice')).not.toBeInTheDocument()
-  })
-
-  it('shows the demo-mode notice when the service fell back to in-memory data', async () => {
-    vi.mocked(feedbackService.getAllFeedback).mockResolvedValue({
-      items: mockItems,
-      totalElements: mockItems.length,
-      totalPages: 1,
-      isDemo: true,
-    })
-    render(<FeedbackPage />)
-    const notice = await screen.findByTestId('demo-mode-notice')
-    expect(notice).toHaveTextContent(
-      'Demo mode — backend endpoint is not implemented. Changes are temporary and reset when the application reloads.',
-    )
-  })
-
-  it('closes view and form modals when pressing Escape', async () => {
+  it('closes view modal when pressing Escape', async () => {
     render(<FeedbackPage />)
 
     await waitFor(() => {
@@ -186,12 +125,6 @@ describe('FeedbackPage — Admin Feedback & Content Management', () => {
     })
 
     await userEvent.click(screen.getByLabelText('View F001'))
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: /\+ Add Content/i }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
     await userEvent.keyboard('{Escape}')

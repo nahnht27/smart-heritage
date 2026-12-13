@@ -3,70 +3,64 @@ import type { FormEvent } from 'react'
 import { ApiError, apiRequest } from '../services/apiClient'
 import {
   getAllTranslations,
-  createTranslation,
-  updateTranslation,
+  saveTranslation,
   deleteTranslation,
   computeTranslationStats,
 } from '../services/translationService'
+import { SUPPORTED_LANGUAGES, languageLabel } from '../types/translation'
 import type {
   Translation,
   TranslationRequest,
-  ContentType,
   LanguageCode,
-  TranslationStatus,
 } from '../types/translation'
 import type { PageResponse } from '../types/api'
 import './TranslationsPage.css'
-
-interface SiteOption {
-  siteId: number
-  name: string
-}
 
 interface ArtifactOption {
   artifactId: number
   name: string
 }
 
+type ViewFilter = 'TRANSLATED' | 'MISSING'
+
 interface TranslationFormData {
-  contentType: ContentType
-  contentId: string
-  contentName: string
+  artifactId: string
   language: LanguageCode
-  title: string
+  name: string
   description: string
-  status: TranslationStatus
 }
 
 const emptyFormData: TranslationFormData = {
-  contentType: 'SITE',
-  contentId: '',
-  contentName: '',
+  artifactId: '',
   language: 'en',
-  title: '',
+  name: '',
   description: '',
-  status: 'PUBLISHED',
 }
 
 const PAGE_SIZE = 5
 
+function translationKey(item: Translation): string {
+  return `${item.artifactId}:${item.language}`
+}
+
+function formatDate(value: string | null): string {
+  return value ? value.split('T')[0] : '—'
+}
+
 export default function TranslationsPage() {
   const [translations, setTranslations] = useState<Translation[]>([])
   const [selectedTranslation, setSelectedTranslation] = useState<Translation | null>(null)
-  const [sites, setSites] = useState<SiteOption[]>([])
   const [artifacts, setArtifacts] = useState<ArtifactOption[]>([])
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [isDemo, setIsDemo] = useState(false)
 
   // Filters
   const [search, setSearch] = useState('')
   const [languageFilter, setLanguageFilter] = useState('ALL')
-  const [typeFilter, setTypeFilter] = useState('ALL')
-  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [viewFilter, setViewFilter] = useState<ViewFilter>('TRANSLATED')
 
   // Pagination
   const [page, setPage] = useState(0)
@@ -75,35 +69,27 @@ export default function TranslationsPage() {
 
   // Modal
   const [showModal, setShowModal] = useState(false)
-  const [editingItem, setEditingItem] = useState<Translation | null>(null)
+  // Artifact + language identify a translation, so they are fixed when editing
+  // an existing one or translating a row from the "missing" view.
+  const [targetLocked, setTargetLocked] = useState(false)
+  const [editingExisting, setEditingExisting] = useState(false)
   const [formData, setFormData] = useState<TranslationFormData>(emptyFormData)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [deletingKey, setDeletingKey] = useState<string | null>(null)
 
-  // Load sites & artifacts for modal dropdown
+  // Load artifacts for the modal dropdown
   useEffect(() => {
     let cancelled = false
 
     async function loadOptions() {
-      try {
-        const [sitesRes, artifactsRes] = await Promise.all([
-          apiRequest<SiteOption[] | PageResponse<SiteOption>>('/api/heritage-sites').catch(() => null),
-          apiRequest<ArtifactOption[] | PageResponse<ArtifactOption>>('/api/artifacts').catch(() => null),
-        ])
+      const artifactsRes = await apiRequest<
+        ArtifactOption[] | PageResponse<ArtifactOption>
+      >('/api/artifacts').catch(() => null)
 
-        if (!cancelled) {
-          if (sitesRes?.data) {
-            const data = sitesRes.data
-            setSites(Array.isArray(data) ? data : data.content || [])
-          }
-          if (artifactsRes?.data) {
-            const data = artifactsRes.data
-            setArtifacts(Array.isArray(data) ? data : data.content || [])
-          }
-        }
-      } catch {
-        // Dropdown options fallback if backend endpoints not reachable
+      if (!cancelled && artifactsRes?.data) {
+        const data = artifactsRes.data
+        setArtifacts(Array.isArray(data) ? data : data.content || [])
       }
     }
 
@@ -125,25 +111,23 @@ export default function TranslationsPage() {
         const result = await getAllTranslations({
           q: search,
           language: languageFilter,
-          contentType: typeFilter,
-          status: statusFilter,
+          missing: viewFilter === 'MISSING',
           page,
           size: PAGE_SIZE,
         })
 
         if (!cancelled) {
           setTranslations(result.items)
-          setIsDemo(result.isDemo)
           setTotalElements(result.totalElements)
           setTotalPages(Math.max(1, result.totalPages))
 
           if (result.items.length > 0) {
             // Keep selected if still in list, otherwise select first item
             setSelectedTranslation((prev) => {
-              if (prev && result.items.some((t) => t.id === prev.id)) {
-                return result.items.find((t) => t.id === prev.id) || result.items[0]
-              }
-              return result.items[0]
+              const kept = prev
+                ? result.items.find((t) => translationKey(t) === translationKey(prev))
+                : undefined
+              return kept ?? result.items[0]
             })
           } else {
             setSelectedTranslation(null)
@@ -152,7 +136,6 @@ export default function TranslationsPage() {
       } catch (err) {
         if (!cancelled) {
           setTranslations([])
-          setIsDemo(false)
           setTotalElements(0)
           setTotalPages(1)
           setSelectedTranslation(null)
@@ -173,31 +156,29 @@ export default function TranslationsPage() {
     return () => {
       cancelled = true
     }
-  }, [search, languageFilter, typeFilter, statusFilter, page, reloadKey])
+  }, [search, languageFilter, viewFilter, page, reloadKey])
 
   const stats = computeTranslationStats(translations, totalElements)
 
   function openCreateModal() {
-    setEditingItem(null)
+    setEditingExisting(false)
+    setTargetLocked(false)
     setFormData({
       ...emptyFormData,
-      contentId: sites[0] ? String(sites[0].siteId) : '1',
-      contentName: sites[0]?.name || 'Imperial Citadel',
+      artifactId: artifacts[0] ? String(artifacts[0].artifactId) : '',
     })
     setFormError('')
     setShowModal(true)
   }
 
   function openEditModal(item: Translation) {
-    setEditingItem(item)
+    setEditingExisting(item.id !== null)
+    setTargetLocked(true)
     setFormData({
-      contentType: item.contentType,
-      contentId: String(item.contentId),
-      contentName: item.contentName,
+      artifactId: String(item.artifactId),
       language: item.language,
-      title: item.title,
-      description: item.description,
-      status: item.status,
+      name: item.name ?? '',
+      description: item.description ?? '',
     })
     setFormError('')
     setShowModal(true)
@@ -206,7 +187,6 @@ export default function TranslationsPage() {
   function closeModal() {
     if (saving) return
     setShowModal(false)
-    setEditingItem(null)
     setFormData(emptyFormData)
     setFormError('')
   }
@@ -216,7 +196,6 @@ export default function TranslationsPage() {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && !saving) {
         setShowModal(false)
-        setEditingItem(null)
         setFormData(emptyFormData)
         setFormError('')
       }
@@ -225,22 +204,32 @@ export default function TranslationsPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [showModal, saving])
 
+  function changeViewFilter(next: ViewFilter) {
+    setViewFilter(next)
+    // "Missing" is always relative to one language.
+    if (next === 'MISSING' && languageFilter === 'ALL') {
+      setLanguageFilter(SUPPORTED_LANGUAGES[0].code)
+    }
+    setPage(0)
+  }
+
   async function handleFormSubmit(e: FormEvent) {
     e.preventDefault()
     if (saving) return
 
-    if (!formData.title.trim()) {
-      setFormError('Translation title is required.')
+    const artifactId = Number(formData.artifactId)
+    if (!formData.artifactId || !Number.isInteger(artifactId) || artifactId <= 0) {
+      setFormError('Please select an artifact.')
+      return
+    }
+    if (!formData.name.trim()) {
+      setFormError('Translation name is required.')
       return
     }
 
     const payload: TranslationRequest = {
-      contentType: formData.contentType,
-      contentId: Number(formData.contentId) || 1,
-      language: formData.language,
-      title: formData.title.trim(),
+      name: formData.name.trim(),
       description: formData.description.trim(),
-      status: formData.status,
     }
 
     setSaving(true)
@@ -249,17 +238,10 @@ export default function TranslationsPage() {
     setError('')
 
     try {
-      if (editingItem) {
-        const updated = await updateTranslation(editingItem.id, payload)
-        setMessage(`Translation "${updated.title}" updated successfully.`)
-        setSelectedTranslation(updated)
-      } else {
-        const created = await createTranslation(payload)
-        setMessage(`Translation "${created.title}" created successfully.`)
-        setSelectedTranslation(created)
-      }
+      const saved = await saveTranslation(artifactId, formData.language, payload)
+      setMessage(`Translation "${saved.name}" saved successfully.`)
+      setSelectedTranslation(saved)
       setShowModal(false)
-      setEditingItem(null)
       setReloadKey((k) => k + 1)
     } catch (err) {
       if (err instanceof ApiError) {
@@ -274,17 +256,17 @@ export default function TranslationsPage() {
 
   async function handleDelete(item: Translation) {
     const confirmed = window.confirm(
-      `Are you sure you want to delete translation "${item.title}" (${item.language.toUpperCase()})?`,
+      `Are you sure you want to delete translation "${item.name ?? item.artifactName}" (${item.language.toUpperCase()})?`,
     )
-    if (!confirmed || deletingId !== null) return
+    if (!confirmed || deletingKey !== null) return
 
-    setDeletingId(item.id)
+    setDeletingKey(translationKey(item))
     setError('')
     setMessage('')
 
     try {
-      await deleteTranslation(item.id)
-      setMessage(`Translation "${item.title}" deleted successfully.`)
+      await deleteTranslation(item.artifactId, item.language)
+      setMessage(`Translation "${item.name ?? item.artifactName}" deleted successfully.`)
       setReloadKey((k) => k + 1)
     } catch (err) {
       setError(
@@ -293,7 +275,7 @@ export default function TranslationsPage() {
           : 'Unable to delete translation. Please try again.',
       )
     } finally {
-      setDeletingId(null)
+      setDeletingKey(null)
     }
   }
 
@@ -316,12 +298,6 @@ export default function TranslationsPage() {
       </header>
 
       {/* Alerts */}
-      {isDemo && (
-        <div className="translations-alert translations-alert--demo" role="status" data-testid="demo-mode-notice">
-          <span>Demo mode — backend endpoint is not implemented. Changes are temporary and reset when the application reloads.</span>
-        </div>
-      )}
-
       {message && (
         <div className="translations-alert translations-alert--success" role="status">
           <span>{message}</span>
@@ -410,37 +386,24 @@ export default function TranslationsPage() {
             }}
             aria-label="Filter by language"
           >
-            <option value="ALL">All Languages</option>
-            <option value="en">English</option>
-            <option value="vi">Vietnamese</option>
+            {viewFilter === 'TRANSLATED' && (
+              <option value="ALL">All Languages</option>
+            )}
+            {SUPPORTED_LANGUAGES.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.label}
+              </option>
+            ))}
           </select>
 
           <select
             className="translations-select"
-            value={typeFilter}
-            onChange={(e) => {
-              setTypeFilter(e.target.value)
-              setPage(0)
-            }}
-            aria-label="Filter by content type"
+            value={viewFilter}
+            onChange={(e) => changeViewFilter(e.target.value as ViewFilter)}
+            aria-label="Filter by translation coverage"
           >
-            <option value="ALL">All Types</option>
-            <option value="SITE">Site</option>
-            <option value="ARTIFACT">Artifact</option>
-          </select>
-
-          <select
-            className="translations-select"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value)
-              setPage(0)
-            }}
-            aria-label="Filter by status"
-          >
-            <option value="ALL">All Status</option>
-            <option value="PUBLISHED">Published</option>
-            <option value="DRAFT">Draft</option>
+            <option value="TRANSLATED">Translated</option>
+            <option value="MISSING">Missing translation</option>
           </select>
         </div>
       </div>
@@ -451,8 +414,8 @@ export default function TranslationsPage() {
           <table className="translations-table">
             <thead>
               <tr>
-                <th>Content</th>
-                <th>Type</th>
+                <th>Artifact</th>
+                <th>Translated Name</th>
                 <th>Language</th>
                 <th>Status</th>
                 <th>Updated At</th>
@@ -469,76 +432,74 @@ export default function TranslationsPage() {
               ) : translations.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="translations-empty-state">
-                    No translations found.
+                    {viewFilter === 'MISSING'
+                      ? 'No artifacts are missing a translation in this language.'
+                      : 'No translations found.'}
                   </td>
                 </tr>
               ) : (
                 translations.map((item) => {
-                  const isSelected = selectedTranslation?.id === item.id
+                  const key = translationKey(item)
+                  const isSelected =
+                    selectedTranslation !== null &&
+                    translationKey(selectedTranslation) === key
+                  const isMissing = item.id === null
                   return (
                     <tr
-                      key={item.id}
+                      key={key}
                       className={isSelected ? 'translation-row--selected' : ''}
                       onClick={() => setSelectedTranslation(item)}
                     >
-                      <td className="translations-content-cell">{item.contentName}</td>
-                      <td>
-                        <span
-                          className={`translation-badge ${
-                            item.contentType === 'SITE'
-                              ? 'translation-badge--site'
-                              : 'translation-badge--artifact'
-                          }`}
-                        >
-                          {item.contentType === 'SITE' ? 'Site' : 'Artifact'}
-                        </span>
-                      </td>
+                      <td className="translations-content-cell">{item.artifactName}</td>
+                      <td>{item.name ?? '—'}</td>
                       <td>
                         <span className="translation-lang-badge">
-                          {item.language === 'en' ? 'English' : 'Vietnamese'}
+                          {languageLabel(item.language)}
                         </span>
                       </td>
                       <td>
                         <span
                           className={`translation-badge ${
-                            item.status === 'PUBLISHED'
-                              ? 'translation-badge--published'
-                              : 'translation-badge--draft'
+                            isMissing
+                              ? 'translation-badge--draft'
+                              : 'translation-badge--published'
                           }`}
                         >
-                          {item.status === 'PUBLISHED' ? 'Published' : 'Draft'}
+                          {isMissing ? 'Missing' : 'Translated'}
                         </span>
                       </td>
-                      <td>{item.updatedAt}</td>
+                      <td>{formatDate(item.updatedAt)}</td>
                       <td onClick={(e) => e.stopPropagation()}>
                         <div className="translations-actions">
-                          {/* Edit */}
+                          {/* Edit / add */}
                           <button
                             type="button"
                             className="translations-icon-button"
                             onClick={() => openEditModal(item)}
-                            title="Edit translation"
-                            aria-label={`Edit ${item.contentName}`}
+                            title={isMissing ? 'Add translation' : 'Edit translation'}
+                            aria-label={`${isMissing ? 'Translate' : 'Edit'} ${item.artifactName}`}
                           >
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M12 20h9" />
                               <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
                             </svg>
                           </button>
-                          {/* Delete */}
-                          <button
-                            type="button"
-                            className="translations-icon-button translations-icon-button--danger"
-                            onClick={() => handleDelete(item)}
-                            title="Delete translation"
-                            aria-label={`Delete ${item.contentName}`}
-                            disabled={deletingId === item.id}
-                          >
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <polyline points="3 6 5 6 21 6" />
-                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                            </svg>
-                          </button>
+                          {/* Delete (only when a translation exists) */}
+                          {!isMissing && (
+                            <button
+                              type="button"
+                              className="translations-icon-button translations-icon-button--danger"
+                              onClick={() => handleDelete(item)}
+                              title="Delete translation"
+                              aria-label={`Delete ${item.artifactName}`}
+                              disabled={deletingKey === key}
+                            >
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                              </svg>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -596,18 +557,18 @@ export default function TranslationsPage() {
             <div>
               <span className="translations-detail-title-label">Selected content</span>
               <h3 className="translations-detail-title-name">
-                {selectedTranslation ? selectedTranslation.contentName : 'No content selected'}
+                {selectedTranslation ? selectedTranslation.artifactName : 'No content selected'}
               </h3>
             </div>
             {selectedTranslation && (
               <span
                 className={`translation-badge ${
-                  selectedTranslation.status === 'PUBLISHED'
-                    ? 'translation-badge--published'
-                    : 'translation-badge--draft'
+                  selectedTranslation.id === null
+                    ? 'translation-badge--draft'
+                    : 'translation-badge--published'
                 }`}
               >
-                {selectedTranslation.status === 'PUBLISHED' ? 'Published' : 'Draft'}
+                {selectedTranslation.id === null ? 'Missing' : 'Translated'}
               </span>
             )}
           </div>
@@ -615,76 +576,49 @@ export default function TranslationsPage() {
           {selectedTranslation ? (
             <>
               <div className="translations-detail-content">
-                <div className="translations-detail-thumbnail">
-                  {selectedTranslation.imageUrl ? (
-                    <img
-                      src={selectedTranslation.imageUrl}
-                      alt={selectedTranslation.contentName}
-                    />
-                  ) : (
-                    <div className="translations-thumbnail-fallback">
-                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <path d="M3 9h18L12 4 3 9Z" />
-                        <path d="M5 20h14M7 10v8m5-8v8m5-8v8M4 22h16" />
-                      </svg>
-                      <span>Heritage Item</span>
-                    </div>
-                  )}
-                </div>
-
                 <div className="translations-metadata-grid">
                   <div className="translations-meta-item">
                     <strong>Content Type</strong>
-                    <span>
-                      {selectedTranslation.contentType === 'SITE'
-                        ? 'Heritage Site'
-                        : 'Artifact'}
-                    </span>
+                    <span>Artifact</span>
                   </div>
                   <div className="translations-meta-item">
-                    <strong>Available Languages</strong>
-                    <span>Vietnamese, English</span>
+                    <strong>Artifact ID</strong>
+                    <span>{selectedTranslation.artifactId}</span>
                   </div>
                   <div className="translations-meta-item">
                     <strong>Current Language</strong>
-                    <span>
-                      {selectedTranslation.language === 'en'
-                        ? 'English'
-                        : 'Vietnamese'}
-                    </span>
+                    <span>{languageLabel(selectedTranslation.language)}</span>
                   </div>
                   <div className="translations-meta-item">
                     <strong>Updated</strong>
-                    <span>{selectedTranslation.updatedAt}</span>
+                    <span>{formatDate(selectedTranslation.updatedAt)}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Side-by-Side Multilingual Comparison */}
+              {/* Original vs translated text */}
               <div className="translations-comparison-grid">
                 <div className="translations-lang-box">
                   <h4>
-                    <span>Vietnamese</span>
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>Tiếng Việt</span>
+                    <span>Original</span>
+                    <span style={{ fontSize: '11px', color: '#64748b' }}>Artifact record</span>
                   </h4>
-                  <p>
-                    {selectedTranslation.translations?.vi?.description ||
-                      (selectedTranslation.language === 'vi'
-                        ? selectedTranslation.description
-                        : 'Chưa có bản dịch Tiếng Việt.')}
-                  </p>
+                  <p>{selectedTranslation.artifactName}</p>
                 </div>
 
                 <div className="translations-lang-box">
                   <h4>
-                    <span>English</span>
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>Global</span>
+                    <span>{languageLabel(selectedTranslation.language)}</span>
+                    <span style={{ fontSize: '11px', color: '#64748b' }}>
+                      {selectedTranslation.language}
+                    </span>
                   </h4>
                   <p>
-                    {selectedTranslation.translations?.en?.description ||
-                      (selectedTranslation.language === 'en'
-                        ? selectedTranslation.description
-                        : 'No English translation available yet.')}
+                    {selectedTranslation.id === null
+                      ? `No ${languageLabel(selectedTranslation.language)} translation yet.`
+                      : [selectedTranslation.name, selectedTranslation.description]
+                          .filter(Boolean)
+                          .join(' — ')}
                   </p>
                 </div>
               </div>
@@ -695,14 +629,7 @@ export default function TranslationsPage() {
                   className="translations-primary-button"
                   onClick={() => openEditModal(selectedTranslation)}
                 >
-                  Edit Translation
-                </button>
-                <button
-                  type="button"
-                  className="translations-secondary-button"
-                  onClick={() => setMessage(`Saved review for "${selectedTranslation.contentName}".`)}
-                >
-                  Save Changes
+                  {selectedTranslation.id === null ? 'Add Translation' : 'Edit Translation'}
                 </button>
               </div>
             </>
@@ -724,7 +651,7 @@ export default function TranslationsPage() {
 
           <div className="translations-stat-box">
             <div>
-              <div className="translations-stat-number">{stats.totalContent}</div>
+              <div className="translations-stat-number">{stats.totalArtifacts}</div>
               <div className="translations-stat-label">Total Content</div>
             </div>
             <div className="translations-stat-icon">
@@ -749,8 +676,8 @@ export default function TranslationsPage() {
 
           <div className="translations-stat-box">
             <div>
-              <div className="translations-stat-number">{stats.draft}</div>
-              <div className="translations-stat-label">Draft</div>
+              <div className="translations-stat-number">{stats.missing}</div>
+              <div className="translations-stat-label">Missing</div>
             </div>
             <div className="translations-stat-icon" style={{ color: '#64748b' }}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -779,9 +706,9 @@ export default function TranslationsPage() {
             <div className="translations-modal-header">
               <div>
                 <h2 id="translations-form-title">
-                  {editingItem ? 'Edit Translation' : 'Add Translation'}
+                  {editingExisting ? 'Edit Translation' : 'Add Translation'}
                 </h2>
-                <p>Manage multilingual content for heritage sites and artifacts.</p>
+                <p>Translate an artifact's name and description into another language.</p>
               </div>
               <button
                 type="button"
@@ -798,118 +725,62 @@ export default function TranslationsPage() {
               <div className="translations-modal-body">
                 <div className="translations-form-row">
                   <label className="translations-field">
-                    <span>Content Type <b>*</b></span>
+                    <span>Select Artifact <b>*</b></span>
                     <select
-                      value={formData.contentType}
-                      onChange={(e) => {
-                        const newType = e.target.value as ContentType
-                        setFormData((prev) => ({
-                          ...prev,
-                          contentType: newType,
-                          contentId:
-                            newType === 'SITE'
-                              ? sites[0] ? String(sites[0].siteId) : '1'
-                              : artifacts[0] ? String(artifacts[0].artifactId) : '1',
-                        }))
-                      }}
+                      value={formData.artifactId}
+                      disabled={targetLocked}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, artifactId: e.target.value }))
+                      }
                     >
-                      <option value="SITE">Heritage Site</option>
-                      <option value="ARTIFACT">Artifact</option>
-                    </select>
-                  </label>
-
-                  <label className="translations-field">
-                    <span>Select Content <b>*</b></span>
-                    <select
-                      value={formData.contentId}
-                      onChange={(e) => {
-                        const selectedId = e.target.value
-                        let name = ''
-                        if (formData.contentType === 'SITE') {
-                          name = sites.find((s) => String(s.siteId) === selectedId)?.name || ''
-                        } else {
-                          name = artifacts.find((a) => String(a.artifactId) === selectedId)?.name || ''
-                        }
-                        setFormData((prev) => ({
-                          ...prev,
-                          contentId: selectedId,
-                          contentName: name || prev.contentName,
-                        }))
-                      }}
-                    >
-                      {formData.contentType === 'SITE' ? (
-                        sites.length > 0 ? (
-                          sites.map((s) => (
-                            <option key={s.siteId} value={s.siteId}>
-                              {s.name} (ID: {s.siteId})
-                            </option>
-                          ))
-                        ) : (
-                          <option value="1">Imperial Citadel (ID: 1)</option>
-                        )
-                      ) : artifacts.length > 0 ? (
-                        artifacts.map((a) => (
-                          <option key={a.artifactId} value={a.artifactId}>
-                            {a.name} (ID: {a.artifactId})
-                          </option>
-                        ))
-                      ) : (
-                        <option value="2">Hall of Supreme Harmony (ID: 2)</option>
+                      {artifacts.length === 0 && formData.artifactId === '' && (
+                        <option value="">No artifacts available</option>
                       )}
+                      {artifacts.map((a) => (
+                        <option key={a.artifactId} value={a.artifactId}>
+                          {a.name} (ID: {a.artifactId})
+                        </option>
+                      ))}
                     </select>
                   </label>
-                </div>
 
-                <div className="translations-form-row">
                   <label className="translations-field">
                     <span>Target Language <b>*</b></span>
                     <select
                       value={formData.language}
+                      disabled={targetLocked}
                       onChange={(e) =>
                         setFormData((prev) => ({
                           ...prev,
-                          language: e.target.value as LanguageCode,
+                          language: e.target.value,
                         }))
                       }
                     >
-                      <option value="en">English (en)</option>
-                      <option value="vi">Vietnamese (vi)</option>
-                    </select>
-                  </label>
-
-                  <label className="translations-field">
-                    <span>Publication Status <b>*</b></span>
-                    <select
-                      value={formData.status}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          status: e.target.value as TranslationStatus,
-                        }))
-                      }
-                    >
-                      <option value="PUBLISHED">Published</option>
-                      <option value="DRAFT">Draft</option>
+                      {SUPPORTED_LANGUAGES.map((language) => (
+                        <option key={language.code} value={language.code}>
+                          {language.label} ({language.code})
+                        </option>
+                      ))}
                     </select>
                   </label>
                 </div>
 
                 <label className="translations-field">
-                  <span>Translation Title <b>*</b></span>
+                  <span>Translated Name <b>*</b></span>
                   <input
                     type="text"
-                    value={formData.title}
+                    value={formData.name}
                     onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, title: e.target.value }))
+                      setFormData((prev) => ({ ...prev, name: e.target.value }))
                     }
-                    placeholder="Enter translated title"
+                    placeholder="Enter translated name"
                     maxLength={255}
                     required
                   />
                 </label>
 
                 <label className="translations-field">
-                  <span>Translation Description</span>
+                  <span>Translated Description</span>
                   <textarea
                     rows={4}
                     value={formData.description}
@@ -946,7 +817,7 @@ export default function TranslationsPage() {
                 >
                   {saving
                     ? 'Saving...'
-                    : editingItem
+                    : editingExisting
                     ? 'Save Changes'
                     : 'Create Translation'}
                 </button>

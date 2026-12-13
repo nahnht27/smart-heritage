@@ -27,13 +27,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Exercises the authoritative PostgreSQL migration paths:
  *
  * <ul>
- *   <li>an empty database is created by V1..V5;</li>
+ *   <li>an empty database is created by every migration (V1..V{@value #LATEST_VERSION});</li>
  *   <li>a non-empty database is never baselined automatically;</li>
  *   <li>current (V3), V2 and legacy V1 schemas can be adopted explicitly
  *       without losing data.</li>
  * </ul>
  */
 class DatabaseMigrationIT {
+
+    /**
+     * Highest migration under db/migration. Bump this when a migration is added;
+     * every "how many migrations run after baseline N" expectation below is
+     * derived from it instead of being hard-coded.
+     */
+    static final int LATEST_VERSION = 7;
+
+    /**
+     * Last migration written to be re-applied over a schema that already has its
+     * objects (V4/V5 use IF NOT EXISTS and verify existing constraints, so a
+     * database adopted at an older baseline can still be migrated). V6 and later
+     * create new tables with plain CREATE TABLE, so the "legacy schema adopted at
+     * an older baseline" tests build that schema only up to this version.
+     */
+    static final String LAST_REPLAYABLE_VERSION = "5";
 
     private static final String ADMIN_URL = requireEnv("SPRING_DATASOURCE_URL");
     private static final String USERNAME = requireEnv("SPRING_DATASOURCE_USERNAME");
@@ -55,9 +71,9 @@ class DatabaseMigrationIT {
             Flyway flyway = flyway(database.url());
             MigrateResult result = flyway.migrate();
 
-            assertEquals(5, result.migrationsExecuted);
+            assertEquals(LATEST_VERSION, result.migrationsExecuted);
             flyway.validate();
-            assertEquals("5", flyway.info().current().getVersion().getVersion());
+            assertEquals(String.valueOf(LATEST_VERSION), flyway.info().current().getVersion().getVersion());
 
             try (Connection connection = database.connect()) {
                 assertTable(connection, "role");
@@ -67,11 +83,16 @@ class DatabaseMigrationIT {
                 assertTable(connection, "multimedia");
                 assertTable(connection, "visitor_interaction");
                 assertTable(connection, "beacon");
+                assertTable(connection, "multimedia_file");
+                assertTable(connection, "feedback");
+                assertTable(connection, "artifact_translation");
 
                 assertColumn(connection, "visitor_interaction", "user_id", "integer", true);
                 assertColumn(connection, "visitor_interaction", "visitor_id", "uuid", false);
                 assertColumn(connection, "visitor_interaction", "beacon_id", "integer", true);
                 assertColumn(connection, "beacon", "enabled", "boolean", false);
+                assertColumn(connection, "artifact_translation", "name", "character varying", false);
+                assertColumn(connection, "artifact_translation", "description", "text", true);
                 assertUniqueConstraint(connection, "uk_visitor_interaction_event_id");
                 assertUniqueConstraint(connection, "uk_beacon_identity");
                 assertIndex(connection, "idx_visitor_interaction_interacted_at");
@@ -81,10 +102,18 @@ class DatabaseMigrationIT {
                 assertForeignKeyDeleteAction(
                         connection, "fk_visitor_interaction_beacon", "n");
 
-                assertHistory(connection, "1", "SQL");
-                assertHistory(connection, "2", "SQL");
-                assertHistory(connection, "3", "SQL");
-                assertHistory(connection, "4", "SQL");
+                // V6: feedback keeps history when an artifact goes away.
+                assertForeignKeyDeleteAction(connection, "fk_feedback_artifact", "n");
+                // V7: translations are dependent content and go with the artifact.
+                assertUniqueConstraint(connection, "uk_artifact_translation_artifact_language");
+                assertCheckConstraint(connection, "ck_artifact_translation_language");
+                assertCheckConstraint(connection, "ck_artifact_translation_name_not_blank");
+                assertForeignKeyDeleteAction(
+                        connection, "fk_artifact_translation_artifact", "c");
+
+                for (int version = 1; version <= LATEST_VERSION; version++) {
+                    assertHistory(connection, String.valueOf(version), "SQL");
+                }
             }
 
             assertEquals(0, flyway.migrate().migrationsExecuted);
@@ -115,8 +144,8 @@ class DatabaseMigrationIT {
     void currentSchemaIsBaselinedAtV3WithoutReapplyingMigrationsOrLosingData()
             throws Exception {
         try (Database database = Database.create("current")) {
-            Flyway migrateAll = flyway(database.url());
-            migrateAll.migrate();
+            Flyway migrateReplayable = targeted(database.url(), LAST_REPLAYABLE_VERSION);
+            migrateReplayable.migrate();
 
             try (Connection connection = database.connect()) {
                 dropHistory(connection);
@@ -127,13 +156,13 @@ class DatabaseMigrationIT {
             baseline.baseline();
 
             MigrateResult result = flyway(database.url()).migrate();
-            assertEquals(2, result.migrationsExecuted);
+            assertEquals(LATEST_VERSION - 3, result.migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertCurrentData(connection);
                 assertHistory(connection, "3", "BASELINE");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(3, countHistoryRows(connection));
+                assertEquals(1 + (LATEST_VERSION - 3), countHistoryRows(connection));
                 assertColumn(connection, "visitor_interaction", "visitor_id", "uuid", false);
                 assertColumn(connection, "visitor_interaction", "beacon_id", "integer", true);
                 assertForeignKeyDeleteAction(
@@ -152,7 +181,7 @@ class DatabaseMigrationIT {
     }
 
     @Test
-    void v2SchemaIsBaselinedAtV2AndOnlyV3AndV4AreApplied() throws Exception {
+    void v2SchemaIsBaselinedAtV2AndEveryLaterMigrationIsApplied() throws Exception {
         try (Database database = Database.create("v2")) {
             targeted(database.url(), "2").migrate();
             try (Connection connection = database.connect()) {
@@ -163,7 +192,7 @@ class DatabaseMigrationIT {
             Flyway baseline = baselined(database.url(), "2");
             baseline.baseline();
 
-            assertEquals(3, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(LATEST_VERSION - 2, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertV2Data(connection);
@@ -174,7 +203,7 @@ class DatabaseMigrationIT {
                 assertHistory(connection, "2", "BASELINE");
                 assertHistory(connection, "3", "SQL");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(4, countHistoryRows(connection));
+                assertEquals(1 + (LATEST_VERSION - 2), countHistoryRows(connection));
             }
         }
     }
@@ -191,7 +220,7 @@ class DatabaseMigrationIT {
             Flyway baseline = baselined(database.url(), "1");
             baseline.baseline();
 
-            assertEquals(4, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(LATEST_VERSION - 1, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertLegacyDataPreserved(connection);
@@ -212,7 +241,7 @@ class DatabaseMigrationIT {
                 assertHistory(connection, "2", "SQL");
                 assertHistory(connection, "3", "SQL");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(5, countHistoryRows(connection));
+                assertEquals(1 + (LATEST_VERSION - 1), countHistoryRows(connection));
             }
         }
     }
@@ -220,7 +249,7 @@ class DatabaseMigrationIT {
     @Test
     void legacyHibernateSchemaIsNormalizedByV4() throws Exception {
         try (Database database = Database.create("hibernate")) {
-            flyway(database.url()).migrate();
+            targeted(database.url(), LAST_REPLAYABLE_VERSION).migrate();
 
             try (Connection connection = database.connect()) {
                 dropHistory(connection);
@@ -231,7 +260,7 @@ class DatabaseMigrationIT {
             Flyway baseline = baselined(database.url(), "3");
             baseline.baseline();
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(LATEST_VERSION - 3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertCurrentData(connection);
@@ -260,7 +289,7 @@ class DatabaseMigrationIT {
 
                 assertHistory(connection, "3", "BASELINE");
                 assertHistory(connection, "4", "SQL");
-                assertEquals(3, countHistoryRows(connection));
+                assertEquals(1 + (LATEST_VERSION - 3), countHistoryRows(connection));
             }
         }
     }
@@ -330,7 +359,7 @@ class DatabaseMigrationIT {
             executeSql(database, "alter table visitor_interaction "
                     + "rename constraint fk_visitor_interaction_beacon to fk_exact_beacon");
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(LATEST_VERSION - 3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertExactBeaconForeignKey(connection, "fk_exact_beacon", "n");
@@ -355,7 +384,7 @@ class DatabaseMigrationIT {
                     + "add constraint fk_exact_no_action "
                     + "foreign key (beacon_id) references beacon(beacon_id)");
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(LATEST_VERSION - 3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertCurrentData(connection);
@@ -417,7 +446,7 @@ class DatabaseMigrationIT {
                     + "add constraint fk_exact_wrong_action "
                     + "foreign key (beacon_id) references beacon(beacon_id)");
 
-            assertEquals(2, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(LATEST_VERSION - 3, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertEquals(2, queryInt(connection,
@@ -467,7 +496,7 @@ class DatabaseMigrationIT {
                         """);
             }
 
-            assertEquals(1, flyway(database.url()).migrate().migrationsExecuted);
+            assertEquals(LATEST_VERSION - 4, flyway(database.url()).migrate().migrationsExecuted);
 
             try (Connection connection = database.connect()) {
                 assertEquals(1, queryInt(connection,
