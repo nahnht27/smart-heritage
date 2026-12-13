@@ -10,6 +10,8 @@ export interface ManifestSite {
   name: string;
   description: string;
   address: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface ManifestArtifact {

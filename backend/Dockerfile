@@ -6,12 +6,22 @@ WORKDIR /app
 
 # Copy pom.xml and download dependencies (cached layer)
 COPY pom.xml .
-RUN mvn -B -ntp dependency:resolve
+# Maven Central sometimes answers 429 to shared CI runners, so retry with a
+# growing pause instead of failing the whole image build.
+RUN for attempt in 1 2 3 4 5; do \
+      mvn -B -ntp dependency:resolve && exit 0; \
+      echo "Maven attempt ${attempt} failed; retrying in $((attempt * 20))s"; \
+      sleep $((attempt * 20)); \
+    done; exit 1
 
 # Copy source and build (run automated tests in the Maven build stage;
 # production runtime stage stays a JRE image without Maven)
 COPY src ./src
-RUN mvn -B -ntp package
+RUN for attempt in 1 2 3; do \
+      mvn -B -ntp package && exit 0; \
+      echo "Maven attempt ${attempt} failed; retrying in $((attempt * 20))s"; \
+      sleep $((attempt * 20)); \
+    done; exit 1
 
 # ---- Stage 2: Run ----
 FROM eclipse-temurin:17-jre

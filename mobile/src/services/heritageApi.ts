@@ -32,6 +32,8 @@ export interface HeritageSite {
   name: string;
   description: string | null;
   address: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   preferredLanguageId?: number | null;
 }
 
@@ -133,6 +135,8 @@ function mapHeritageSite(s: BackendHeritageSite): HeritageSite {
     name: s.name,
     description: s.description,
     address: s.address,
+    latitude: s.latitude,
+    longitude: s.longitude,
     preferredLanguageId: s.preferredLanguageId,
   };
 }

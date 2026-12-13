@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { interactionApi } from '../services/interactionApi';
+import { visitorHistoryStorage } from '../services/visitorHistoryStorage';
 import {
   beaconApi,
   type ResolvedBeacon,
@@ -137,6 +138,11 @@ export function useBeaconDiscovery(): UseBeaconDiscoveryResult {
         languageCode: 'vi',
         startedAt: now,
         interactedAt: now,
+      });
+      void visitorHistoryStorage.recordVisit({
+        artifactId: resolved.artifactId,
+        artifactName: resolved.artifactName || resolved.name,
+        type: 'BEACON_TRIGGER',
       });
     },
     [clearBannerTimer],
