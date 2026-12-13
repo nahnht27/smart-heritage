@@ -3,7 +3,7 @@
     "name": "Smart Heritage",
     "slug": "smart-heritage",
     "description": "Smart Heritage visitor mobile app for beacon-guided heritage discovery.",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "smartheritage",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.university.smartheritage",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
